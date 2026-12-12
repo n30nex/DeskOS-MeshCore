@@ -38,6 +38,8 @@ static d1l_map_tile_provider_t s_provider;
 static bool s_provider_initialized;
 static esp_err_t s_provider_last_refresh_result = ESP_ERR_INVALID_STATE;
 static uint32_t s_provider_refresh_generation;
+static const char *s_provider_error_field;
+static uint32_t s_provider_config_bytes;
 
 static bool source_id_valid(const char *value)
 {
@@ -304,18 +306,23 @@ void d1l_map_tile_provider_status_snapshot(
         s_provider_last_refresh_result;
     out_status->refresh_generation =
         s_provider_refresh_generation;
+    out_status->error_field = s_provider_error_field;
+    out_status->config_bytes = s_provider_config_bytes;
     portEXIT_CRITICAL(&s_provider_lock);
 }
 
 static void publish_refresh_result(
     esp_err_t result,
-    const d1l_map_tile_provider_t *provider)
+    const d1l_map_tile_provider_t *provider,
+    const char *error_field, uint32_t config_bytes)
 {
     portENTER_CRITICAL(&s_provider_lock);
     if (result == ESP_OK && provider) {
         s_provider = *provider;
         s_provider_initialized = true;
     }
+    s_provider_error_field = result == ESP_OK ? NULL : error_field;
+    s_provider_config_bytes = config_bytes;
     s_provider_last_refresh_result = result;
     if (s_provider_refresh_generation < UINT32_MAX) {
         ++s_provider_refresh_generation;
@@ -363,7 +370,8 @@ static esp_err_t seed_default_provider_config(void)
     return ret;
 }
 
-static esp_err_t read_provider_config(char *buffer, size_t buffer_size)
+static esp_err_t read_provider_config(char *buffer, size_t buffer_size,
+                                      uint32_t *config_bytes)
 {
     if (!buffer || buffer_size < 2U) {
         return ESP_ERR_INVALID_ARG;
@@ -375,6 +383,7 @@ static esp_err_t read_provider_config(char *buffer, size_t buffer_size)
     if (ret != ESP_OK || !stat.ok || !stat.exists || stat.is_directory) {
         return ret == ESP_OK ? ESP_ERR_NOT_FOUND : ret;
     }
+    *config_bytes = stat.size;
     if (stat.size == 0U || stat.size >= buffer_size ||
         stat.size > D1L_MAP_PROVIDER_CONFIG_MAX_BYTES) {
         return ESP_ERR_INVALID_SIZE;
@@ -402,9 +411,10 @@ static esp_err_t read_provider_config(char *buffer, size_t buffer_size)
 
 static esp_err_t parse_provider_config(
     const char *json,
-    d1l_map_tile_provider_t *out_provider)
+    d1l_map_tile_provider_t *out_provider,
+    const char **error_field)
 {
-    if (!json || !out_provider) {
+    if (!json || !out_provider || !error_field) {
         return ESP_ERR_INVALID_ARG;
     }
     d1l_map_tile_provider_t provider = {0};
@@ -417,30 +427,50 @@ static esp_err_t parse_provider_config(
         D1L_MAP_PROVIDER_CACHE_BUDGET_DEFAULT_MB;
     bool offline_allowed = false;
     bool background_allowed = false;
-    if (!json_u32(json, "schema", &schema) || schema != 1U ||
-        !json_string(json, "source_id", provider.source_id,
-                     sizeof(provider.source_id)) ||
-        !json_string(json, "attribution", provider.attribution,
-                     sizeof(provider.attribution)) ||
-        !json_string(json, "license_url", provider.license_url,
-                     sizeof(provider.license_url)) ||
-        !json_bool(json, "offline_storage_permitted", &offline_allowed) ||
-        !json_bool(json, "background_prefetch_permitted",
-                   &background_allowed) ||
-        !json_u32(json, "max_zoom", &max_zoom) ||
-        !json_u32(json, "average_tile_bytes", &average_tile_bytes)) {
+    *error_field = "schema";
+    if (!json_u32(json, "schema", &schema) || schema != 1U) {
         return ESP_ERR_INVALID_RESPONSE;
     }
-    if (!source_id_valid(provider.source_id) ||
-        !safe_text(provider.attribution, sizeof(provider.attribution)) ||
+    *error_field = "source_id";
+    if (!json_string(json, "source_id", provider.source_id,
+                     sizeof(provider.source_id)) ||
+        !source_id_valid(provider.source_id)) {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    *error_field = "attribution";
+    if (!json_string(json, "attribution", provider.attribution,
+                     sizeof(provider.attribution)) ||
+        !safe_text(provider.attribution, sizeof(provider.attribution))) {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    *error_field = "license_url";
+    if (!json_string(json, "license_url", provider.license_url,
+                     sizeof(provider.license_url)) ||
         !safe_text(provider.license_url, sizeof(provider.license_url)) ||
-        strncmp(provider.license_url, "https://", 8U) != 0 ||
-        !offline_allowed || max_zoom < 14U ||
-        max_zoom > D1L_MAP_TILE_ZOOM_MAX ||
+        strncmp(provider.license_url, "https://", 8U) != 0) {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    *error_field = "offline_storage_permitted";
+    if (!json_bool(json, "offline_storage_permitted", &offline_allowed) ||
+        !offline_allowed) {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    *error_field = "background_prefetch_permitted";
+    if (!json_bool(json, "background_prefetch_permitted", &background_allowed)) {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    *error_field = "max_zoom";
+    if (!json_u32(json, "max_zoom", &max_zoom) ||
+        max_zoom < 14U || max_zoom > D1L_MAP_TILE_ZOOM_MAX) {
+        return ESP_ERR_INVALID_RESPONSE;
+    }
+    *error_field = "average_tile_bytes";
+    if (!json_u32(json, "average_tile_bytes", &average_tile_bytes) ||
         average_tile_bytes < 4096U ||
         average_tile_bytes > D1L_MAP_TILE_DOWNLOAD_MAX_BYTES) {
         return ESP_ERR_INVALID_RESPONSE;
     }
+    *error_field = "minimum_request_interval_ms";
     const char *request_interval =
         json_value(json, "minimum_request_interval_ms");
     if (request_interval && strncmp(request_interval, "null", 4U) != 0 &&
@@ -452,6 +482,7 @@ static esp_err_t parse_provider_config(
              D1L_MAP_PROVIDER_REQUEST_INTERVAL_MAX_MS)) {
         return ESP_ERR_INVALID_RESPONSE;
     }
+    *error_field = "cache_budget_mb";
     const char *cache_budget = json_value(json, "cache_budget_mb");
     if (cache_budget && strncmp(cache_budget, "null", 4U) != 0 &&
         (!json_u32(json, "cache_budget_mb", &cache_budget_mb) ||
@@ -460,6 +491,7 @@ static esp_err_t parse_provider_config(
         return ESP_ERR_INVALID_RESPONSE;
     }
 
+    *error_field = "network_url_template";
     const char *url = json_value(json, "network_url_template");
     if (url && strncmp(url, "null", 4U) != 0) {
         if (!json_string(json, "network_url_template",
@@ -478,9 +510,11 @@ static esp_err_t parse_provider_config(
      * removable-media manifest that attempts to grant offline or bulk rights
      * for that endpoint.
      */
+    *error_field = "offline_policy";
     if (d1l_map_tile_provider_uses_osm_standard(&provider)) {
         return ESP_ERR_INVALID_RESPONSE;
     }
+    *error_field = NULL;
     provider.configured = true;
     provider.offline_storage_permitted = true;
     provider.background_prefetch_permitted = background_allowed;
@@ -497,26 +531,28 @@ esp_err_t d1l_map_tile_provider_refresh(
 {
     ensure_initialized();
     if (!storage || !d1l_map_tile_store_sd_ready(storage)) {
-        publish_refresh_result(ESP_ERR_NOT_SUPPORTED, NULL);
+        publish_refresh_result(ESP_ERR_NOT_SUPPORTED, NULL, "storage", 0U);
         return ESP_ERR_NOT_SUPPORTED;
     }
     char json[D1L_MAP_PROVIDER_CONFIG_MAX_BYTES + 1U];
-    esp_err_t read_ret = read_provider_config(json, sizeof(json));
+    uint32_t config_bytes = 0U;
+    const char *error_field = "read";
+    esp_err_t read_ret = read_provider_config(json, sizeof(json), &config_bytes);
     if (read_ret == ESP_ERR_NOT_FOUND) {
         (void)seed_default_provider_config();
-        read_ret = read_provider_config(json, sizeof(json));
+        read_ret = read_provider_config(json, sizeof(json), &config_bytes);
     }
     d1l_map_tile_provider_t provider = {0};
     esp_err_t ret = read_ret;
     if (ret == ESP_OK) {
-        ret = parse_provider_config(json, &provider);
+        ret = parse_provider_config(json, &provider, &error_field);
     }
     if (ret == ESP_ERR_NOT_FOUND) {
         d1l_map_tile_provider_builtin(&provider);
         ret = ESP_OK;
     }
     publish_refresh_result(
-        ret, ret == ESP_OK ? &provider : NULL);
+        ret, ret == ESP_OK ? &provider : NULL, error_field, config_bytes);
     memset(json, 0, sizeof(json));
     return ret;
 }

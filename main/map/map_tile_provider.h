@@ -40,6 +40,8 @@ typedef struct {
     d1l_map_tile_provider_t provider;
     esp_err_t last_refresh_result;
     uint32_t refresh_generation;
+    const char *error_field;  /* Static field name only, never a value from SD. */
+    uint32_t config_bytes;
 } d1l_map_tile_provider_status_t;
 
 void d1l_map_tile_provider_builtin(d1l_map_tile_provider_t *out_provider);

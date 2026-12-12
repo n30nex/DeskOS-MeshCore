@@ -3670,6 +3670,9 @@ static void cmd_map_provider_status(void)
            (unsigned long)provider_status.refresh_generation);
     print_json_string(
         esp_err_to_name(provider_status.last_refresh_result));
+    printf(",\"provider_config_bytes\":%lu,\"provider_error_field\":",
+           (unsigned long)provider_status.config_bytes);
+    print_json_string(provider_status.error_field ? provider_status.error_field : "");
     printf(",\"source_id\":");
     print_json_string(provider.source_id);
     printf(",\"network_url_redacted\":true,"
