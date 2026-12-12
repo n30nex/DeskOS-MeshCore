@@ -56,6 +56,20 @@ and run the tool again. Keep your saved stores, map tiles and custom provider.
 The tool never replaces a conflicting provider. Verify its settings separately
 if the wizard flags `offline-provider.json`.
 
+### Repair a rejected provider over USB
+
+When a card is mounted but no reader is available, open the ESP32 USB console
+and run `map provider status`. If the refresh code is `ESP_ERR_INVALID_RESPONSE`,
+check `provider_error_field`. To keep the rejected file as
+`deskos/map/offline-provider.bad` and activate the included NRCan default,
+enter `map provider repair CONFIRM`. This changes the offline source and can
+resume background downloads when Wi-Fi and a saved location are available.
+The first reply confirms the request was queued. Check `map provider status`
+again after a few seconds for `provider_repair_result` and
+`provider_refresh_ok`. A valid configuration or an existing backup will
+never be replaced. If the file has changed or the card is unavailable, check
+the card before retrying.
+
 The small cache manifest describes the bridge's built-in interactive cache.
 The separate provider file governs offline tiles. These files have different
 purposes and should never be substituted for each other. A working bridge

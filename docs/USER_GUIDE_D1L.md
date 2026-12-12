@@ -225,6 +225,14 @@ settings. A factory-fresh device opens the first-start wizard:
 Wi-Fi remains optional for offline MeshCore use. The prepared FAT32 card and
 an offline-authorized provider file are required to finish first setup.
 
+If a mounted card has a rejected provider and you have no card reader,
+check `map provider status` on the USB console. For an invalid response,
+`map provider repair CONFIRM` asks the D1L to preserve the invalid file as
+`deskos/map/offline-provider.bad` and restore the included NRCan default.
+This can resume Wi-Fi downloads. Recheck the status for
+`provider_refresh_ok: true`. The command refuses a valid provider or an
+existing backup. A rejected cache manifest requires the card setup tool.
+
 The dock is **Home**, **Chats**, **Contacts**, **Map**, and **Settings**.
 Home uses those same four destination names, so the card you open matches the
 selected dock tab. Lists and long pages scroll vertically.

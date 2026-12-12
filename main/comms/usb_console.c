@@ -3678,6 +3678,9 @@ static void cmd_map_provider_status(void)
     printf(",\"provider_config_bytes\":%lu,\"provider_error_field\":",
            (unsigned long)provider_status.config_bytes);
     print_json_string(provider_status.error_field ? provider_status.error_field : "");
+    printf(",\"provider_repair_requested\":%s,\"provider_repair_result\":",
+           bool_json(provider_status.repair_requested));
+    print_json_string(esp_err_to_name(provider_status.repair_result));
     printf(",\"source_id\":");
     print_json_string(provider.source_id);
     printf(",\"network_url_redacted\":true,"
@@ -9256,6 +9259,7 @@ static void cmd_help(void)
            "\"map center\","
            "\"map center set <lat> <lon>\",\"map center clear\","
            "\"map tiles status\",\"map provider status\","
+           "\"map provider repair CONFIRM\","
 #if D1L_ENABLE_QUALIFICATION_HOOKS
            "\"map acceptance open\","
 #endif
@@ -9659,6 +9663,15 @@ static void handle_line(const d1l_usb_command_view_t *command)
         cmd_map_tiles_status();
     } else if (strcmp(line, "map provider status") == 0) {
         cmd_map_provider_status();
+    } else if (strcmp(line, "map provider repair CONFIRM") == 0) {
+        const esp_err_t ret = d1l_map_tile_provider_request_repair();
+        if (ret != ESP_OK) {
+            err_result("map provider repair", esp_err_to_name(ret),
+                       "Requires a mounted card and a rejected provider file");
+        } else {
+            ok_begin("map provider repair");
+            printf(",\"queued\":true,\"formats_sd\":false,\"public_rf_tx\":false}\n");
+        }
 #if D1L_ENABLE_QUALIFICATION_HOOKS
     } else if (strcmp(line, "map acceptance open") == 0) {
         cmd_map_acceptance_open();

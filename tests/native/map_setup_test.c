@@ -13,7 +13,19 @@ static bool missing, fail_write, verified;
 static unsigned writes, renames;
 static unsigned char pending[1025];
 static size_t pending_size;
+static uint32_t generation = 1;
+static bool backup_present;
+static unsigned char backup[1025];
 static d1l_map_prefetch_status_t latest;
+
+bool d1l_retained_blob_store_backend_state(d1l_retained_blob_store_id_t id,
+    d1l_retained_blob_store_backend_state_t *out)
+{
+    assert(id == D1L_RETAINED_BLOB_STORE_ROUTES);
+    out->enabled = mounted;
+    out->generation = generation;
+    return true;
+}
 
 bool d1l_map_tile_store_sd_ready(const d1l_storage_status_t *status)
 {
@@ -28,6 +40,11 @@ bool d1l_map_tile_store_coord_valid(uint8_t z, uint32_t x, uint32_t y)
 esp_err_t d1l_rp2040_bridge_file_stat(const char *path,
     d1l_rp2040_file_result_t *out, uint32_t timeout)
 {
+    if (!strcmp(path, "map/offline-provider.bad")) {
+        out->ok = true;
+        out->exists = backup_present;
+        return ESP_OK;
+    }
     assert(mounted && timeout && !strcmp(path, D1L_MAP_PROVIDER_CONFIG_PATH));
     out->ok = true;
     out->exists = !missing;
@@ -74,6 +91,13 @@ esp_err_t d1l_rp2040_bridge_file_rename(const char *from, const char *to, bool r
     d1l_rp2040_file_result_t *out, uint32_t timeout)
 {
     (void)out;
+    if (!strcmp(to, "map/offline-provider.bad")) {
+        assert(!replace && !backup_present && !missing);
+        assert(!strcmp(from, D1L_MAP_PROVIDER_CONFIG_PATH));
+        memcpy(backup, bytes, length);
+        missing = backup_present = true;
+        return ESP_OK;
+    }
     assert(missing && verified && !replace && timeout);
     assert(!strcmp(from, "map/offline-provider.tmp") && !strcmp(to, D1L_MAP_PROVIDER_CONFIG_PATH));
     ++renames;
@@ -135,6 +159,7 @@ int main(int argc, char **argv)
     assert(!strcmp(latest.phase, "location_required") && latest.sd_ready);
     assert(latest.provider_configured && !latest.eligible && !latest.network_requests);
     assert(d1l_map_tile_provider_ready(&status) && !status.error_field);
+    assert(d1l_map_tile_provider_request_repair() == ESP_ERR_INVALID_STATE);
     assert(!strcmp(status.provider.source_id, "nrcan-cbmt"));
     screen.map_tile_provider_configured = d1l_map_tile_provider_ready(&status);
     assert(d1l_ui_first_start_map_prepared(&screen));
@@ -172,5 +197,26 @@ int main(int argc, char **argv)
     d1l_map_tile_provider_status_snapshot(&status);
     assert(!d1l_map_tile_provider_ready(&status) && !strcmp(status.error_field, "embedded_nul"));
     assert(writes == 2 && renames == 1);
+    assert(d1l_map_tile_provider_request_repair() == ESP_OK);
+    assert(d1l_map_tile_provider_request_repair() == ESP_ERR_INVALID_STATE);
+    ++generation;
+    run_prefetch_pass();
+    assert(!backup_present && writes == 2);
+    assert(d1l_map_tile_provider_request_repair() == ESP_OK);
+    bytes[1] = 0;
+    run_prefetch_pass();
+    assert(!backup_present && writes == 2);
+    assert(d1l_map_tile_provider_request_repair() == ESP_OK);
+    run_prefetch_pass();
+    d1l_map_tile_provider_status_snapshot(&status);
+    assert(status.repair_result == ESP_OK && d1l_map_tile_provider_ready(&status));
+    assert(backup_present && !backup[0] && !backup[1] && !memcmp(backup + 2, bytes + 2, length - 2));
+    assert(writes == 3 && renames == 2);
+    bytes[0] = 0;
+    run_prefetch_pass();
+    assert(d1l_map_tile_provider_request_repair() == ESP_OK);
+    run_prefetch_pass();
+    d1l_map_tile_provider_status_snapshot(&status);
+    assert(status.repair_result == ESP_ERR_INVALID_STATE && writes == 3 && !backup[1]);
     return 0;
 }

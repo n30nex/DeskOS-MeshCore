@@ -42,6 +42,8 @@ typedef struct {
     uint32_t refresh_generation;
     const char *error_field;  /* Static field name only, never a value from SD. */
     uint32_t config_bytes;
+    bool repair_requested;
+    esp_err_t repair_result;
 } d1l_map_tile_provider_status_t;
 
 static inline bool d1l_map_tile_provider_ready(const d1l_map_tile_provider_status_t *status)
@@ -54,6 +56,8 @@ void d1l_map_tile_provider_builtin(d1l_map_tile_provider_t *out_provider);
 void d1l_map_tile_provider_snapshot(d1l_map_tile_provider_t *out_provider);
 void d1l_map_tile_provider_status_snapshot(
     d1l_map_tile_provider_status_t *out_status);
+/* USB confirmation only. The sole map worker revalidates the same invalid file. */
+esp_err_t d1l_map_tile_provider_request_repair(void);
 bool d1l_map_tile_provider_uses_osm_standard(
     const d1l_map_tile_provider_t *provider);
 esp_err_t d1l_map_tile_provider_refresh(
