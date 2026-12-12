@@ -1916,6 +1916,8 @@ static void map_render_cache_status(lv_obj_t *parent,
         const char *reason = "Waiting";
         if (strcmp(prefetch.phase, "storage_busy") == 0) {
             reason = "SD busy";
+        } else if (strcmp(prefetch.phase, "restoring_drafts") == 0) {
+            reason = "Loading drafts";
         } else if (strcmp(prefetch.phase, "storage_reserve") == 0 ||
                    strcmp(prefetch.phase, "capacity_required") == 0) {
             reason = "Low space";

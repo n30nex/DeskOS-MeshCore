@@ -13,6 +13,7 @@
 #include "comms/connectivity_manager.h"
 #include "map/map_prefetch_plan.h"
 #include "map/map_view_service.h"
+#include "mesh/draft_store.h"
 #include "mesh/node_store.h"
 #include "mesh/route_store_worker.h"
 #include "storage/map_tile_store.h"
@@ -471,6 +472,19 @@ static void run_plan(const d1l_map_prefetch_plan_t *plan,
     publish_status(status);
 }
 
+/* Restoring the full draft file can take many bridge reads. Leave the
+ * first two minutes to the retained worker if it still needs the card.
+ * A damaged draft file must not prevent offline maps indefinitely. */
+static bool waiting_for_drafts(int64_t now_us)
+{
+    if (now_us >= INT64_C(120000000)) {
+        return false;
+    }
+    d1l_retained_store_observation_t drafts = {0};
+    d1l_draft_store_observe(&drafts);
+    return drafts.reconcile_pending;
+}
+
 static __attribute__((noinline)) void run_prefetch_pass(void)
 {
         /* First setup validates the card even when location and Wi-Fi were skipped. */
@@ -557,6 +571,23 @@ static __attribute__((noinline)) void run_prefetch_pass(void)
             return;
         }
         const int64_t now_us = esp_timer_get_time();
+        if (waiting_for_drafts(now_us)) {
+            d1l_map_prefetch_status_t status = {
+                .initialized = true,
+                .location_set = true,
+                .wifi_connected = true,
+                .sd_ready = true,
+                .provider_configured = true,
+                .background_prefetch_permitted = true,
+                .cache_budget_mb = provider.cache_budget_mb,
+            };
+            snprintf(status.source_id, sizeof(status.source_id), "%s", provider.source_id);
+            set_phase(&status, "restoring_drafts",
+                      "Waiting for saved drafts before downloading maps");
+            publish_status(&status);
+            task_pause();
+            return;
+        }
         if (now_us < s_backoff_until_us) {
             d1l_map_prefetch_status_t status = {
                 .initialized = true,

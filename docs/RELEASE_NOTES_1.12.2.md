@@ -5,7 +5,8 @@
 The D1L checks the card every few seconds. Those checks could interrupt
 a longer download and make DeskOS request the same tile repeatedly. Routine
 checks now let a tile finish. Opening Map, forcing a save or starting storage
-maintenance still takes priority.
+maintenance still takes priority. If drafts are loading at startup, automatic
+map downloads wait for them for up to two minutes. Opening Map still works.
 
 In **Map > Options > Cache status**, the subtitle counts new background saves
 since startup. Cached reads and visible map downloads are separate. A pause

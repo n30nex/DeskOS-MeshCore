@@ -11,6 +11,8 @@ artifacts remain bound to their original `core_1_0` profile.
 
 ## 1.12.2 background map downloads
 
+- Confirm that automatic downloads wait for startup draft restoration and
+  resume as soon as it finishes, with a two-minute upper limit.
 - Confirm that periodic status polls allow a background transfer to finish.
   Check that forced saves, storage maintenance and visible Map still take priority.
 - Verify the saved-tile counter survives pauses, counts only successful new

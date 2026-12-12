@@ -337,7 +337,9 @@ has saved since startup. The count excludes tiles opened from the card and
 downloads for the current view. It survives pauses and changes to the planned
 area, and resets when the D1L restarts. The count describes work completed
 during this session. It does not measure how much of the area is available
-offline. Leave Map for Home to let automatic downloads continue.
+offline. Leave Map for Home to let automatic downloads continue. If saved
+drafts are still loading, background maps give them priority for up to two
+minutes after startup. The visible map is available during that time.
 
 Automatic download starts in the background only when all of these are true:
 

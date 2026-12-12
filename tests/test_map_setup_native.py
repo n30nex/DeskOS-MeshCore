@@ -12,7 +12,10 @@ def test_offline_first_setup_and_provider_revalidation(tmp_path):
     # Stop just before the networking half of the worker. Reaching it with
     # a skipped location is itself a regression.
     worker = (ROOT / "main/map/map_prefetch_service.c").read_text()
-    start = worker.index("static __attribute__((noinline)) void run_prefetch_pass(")
+    start = worker.index("static bool waiting_for_drafts(")
+    assert worker.index("if (waiting_for_drafts(now_us))") < worker.index(
+        "const size_t marker_count = collect_points();"
+    )
     end = worker.index("        if (!provider.configured ||", start)
     wizard = (ROOT / "main/ui/ui_first_start.c").read_text(encoding="utf-8")
     gates = wizard[wizard.index("bool d1l_ui_first_start_sd_prepared("):

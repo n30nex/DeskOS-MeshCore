@@ -121,11 +121,24 @@ static void publish_waiting(const char *phase, const char *message, esp_err_t er
     latest = (d1l_map_prefetch_status_t){.last_error = error};
     set_phase(&latest, phase, message);
 }
+#include "storage/retained_store_scheduler.h"
+static bool drafts_pending;
+static void d1l_draft_store_observe(d1l_retained_store_observation_t *out)
+{
+    out->reconcile_pending = drafts_pending;
+}
 #include "setup.inc"
 
 int main(int argc, char **argv)
 {
     assert(argc == 2);
+    assert(!waiting_for_drafts(0));
+    drafts_pending = true;
+    assert(waiting_for_drafts(1));
+    assert(waiting_for_drafts(INT64_C(119999999)));
+    assert(!waiting_for_drafts(INT64_C(120000000)));
+    drafts_pending = false;
+    assert(!waiting_for_drafts(INT64_C(10000000)));
     FILE *file = fopen(argv[1], "rb");
     assert(file);
     length = fread(bytes, 1, sizeof(bytes), file);
