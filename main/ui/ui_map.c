@@ -1884,12 +1884,16 @@ static void map_render_cache_status(lv_obj_t *parent,
                                     const d1l_app_snapshot_t *snapshot,
                                     const d1l_ui_map_callbacks_t *callbacks)
 {
-    map_render_header(parent, "Cache status", "Read-only readiness", "Back",
-                      callbacks->back_to_options);
     d1l_map_view_status_t view_status = {0};
     d1l_map_view_service_status(&view_status);
     d1l_map_prefetch_status_t prefetch = {0};
     d1l_map_prefetch_service_status(&prefetch);
+    char subtitle[56];
+    snprintf(subtitle, sizeof(subtitle), "%llu background save%s since boot",
+             (unsigned long long)prefetch.downloaded_since_boot,
+             prefetch.downloaded_since_boot == 1U ? "" : "s");
+    map_render_header(parent, "Cache status", subtitle, "Back",
+                      callbacks->back_to_options);
     char map_view_value[32];
     uint32_t map_view_color = MAP_COLOR_MUTED;
     map_saved_area_status(&view_status, map_view_value,
@@ -1909,7 +1913,26 @@ static void map_render_cache_status(lv_obj_t *parent,
         snprintf(prefetch_value, sizeof(prefetch_value), "%s", "Paused for Map");
         prefetch_color = MAP_COLOR_INFO;
     } else if (prefetch.phase[0] != '\0') {
-        snprintf(prefetch_value, sizeof(prefetch_value), "%s", prefetch.phase);
+        const char *reason = "Waiting";
+        if (strcmp(prefetch.phase, "storage_busy") == 0) {
+            reason = "SD busy";
+        } else if (strcmp(prefetch.phase, "storage_reserve") == 0 ||
+                   strcmp(prefetch.phase, "capacity_required") == 0) {
+            reason = "Low space";
+        } else if (strcmp(prefetch.phase, "wifi_required") == 0) {
+            reason = "Needs Wi-Fi";
+        } else if (strcmp(prefetch.phase, "location_required") == 0) {
+            reason = "Set location";
+        } else if (strcmp(prefetch.phase, "replanning") == 0) {
+            reason = "Updating area";
+        } else if (strcmp(prefetch.phase, "rate_limited") == 0 ||
+                   strcmp(prefetch.phase, "backoff") == 0 ||
+                   strcmp(prefetch.phase, "retrying") == 0) {
+            reason = "Retry later";
+        } else if (prefetch.last_error != ESP_OK) {
+            reason = "Check maps";
+        }
+        snprintf(prefetch_value, sizeof(prefetch_value), "%s", reason);
         prefetch_color =
             prefetch.eligible ? MAP_COLOR_INFO : MAP_COLOR_WARN;
     } else {

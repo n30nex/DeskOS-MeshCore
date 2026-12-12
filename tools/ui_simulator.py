@@ -3991,7 +3991,7 @@ def render_map_cache(s: Surface, snap: Snapshot):
         s,
         snap,
         "Cache status",
-        "Read-only readiness",
+        "0 background saves since boot",
         back_action="close_map_cache",
         back_destination="map_options",
     )
@@ -7370,7 +7370,7 @@ REQUIRED_LABELS: dict[str, tuple[str, ...]] = {
     "map_cache": (
         "Cache status",
         "Back",
-        "Read-only readiness",
+        "0 background saves since boot",
         "Wi-Fi",
         "SD card",
         "Location",

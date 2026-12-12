@@ -212,7 +212,27 @@ def test_background_prefetch_yields_to_forced_retained_flush():
         "static void publish_waiting", 1
     )[0]
     assert '#include "mesh/route_store_worker.h"' in source
-    assert "d1l_route_store_persistence_should_yield()" in continuation
+    assert "d1l_route_store_map_should_yield()" in continuation
+
+
+def test_background_poll_does_not_cancel_tiles_or_clear_boot_totals():
+    worker = read("main/mesh/route_store_worker.c")
+    manager = read("main/storage/storage_status.c")
+    service = read("main/map/map_prefetch_service.c")
+    assert "s_passive_poll_owner = !preempt;" in worker
+    assert "map_transfer && s_passive_poll_owner" in worker
+    assert "return quiesce_requested || force_flush_requested;" in worker
+    owned = manager.split("static void storage_manager_run_once_owned", 1)[1].split(
+        "static void storage_manager_run_once(void)", 1
+    )[0]
+    assert owned.index("d1l_route_store_worker_quiesce_exclusive()") < owned.index(
+        "d1l_rp2040_bridge_reset("
+    )
+    assert "++s_status.manager_deferred_polls;" in manager
+    assert "s_status.downloaded_since_boot = s_downloaded_since_boot;" in service
+    assert "s_status.cancelled_since_boot = s_cancelled_since_boot;" in service
+    assert "prefetch.downloaded_since_boot" in read("main/ui/ui_map.c")
+    assert "prefetch.cancelled_since_boot" in read("main/comms/usb_console.c")
 
 
 def test_map_https_paths_share_one_measured_internal_worker_stack():

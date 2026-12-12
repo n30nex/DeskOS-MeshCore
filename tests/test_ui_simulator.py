@@ -561,7 +561,7 @@ def test_ui_simulator_covers_current_touch_surfaces(tmp_path):
     assert {
         "Cache status",
         "Back",
-            "Read-only readiness",
+        "0 background saves since boot",
         "SD card",
         "Wi-Fi",
         "Location",

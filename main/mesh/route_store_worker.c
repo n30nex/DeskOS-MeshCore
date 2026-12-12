@@ -47,6 +47,7 @@ static TaskHandle_t s_quiesce_owner;
 static TaskHandle_t s_quiesce_requester;
 static TaskHandle_t s_force_flush_requester;
 static bool s_quiesce_preempt_requested;
+static bool s_passive_poll_owner;
 static uint32_t s_next_request_id;
 static uint32_t s_result_request_id;
 static esp_err_t s_result;
@@ -361,7 +362,7 @@ static bool worker_quiesce_requested(void)
     return requested;
 }
 
-bool d1l_route_store_persistence_should_yield(void)
+static bool persistence_should_yield(bool map_transfer)
 {
     const TaskHandle_t current = xTaskGetCurrentTaskHandle();
     TaskHandle_t requester;
@@ -372,7 +373,10 @@ bool d1l_route_store_persistence_should_yield(void)
     requester = s_quiesce_requester;
     owner = s_quiesce_owner;
     force_requester = s_force_flush_requester;
-    preempt_requested = s_quiesce_preempt_requested;
+    /* A passive ping/status owns the retained-store locks, but the
+     * independently serialized tile transfer need not be cancelled. */
+    preempt_requested = s_quiesce_preempt_requested &&
+                        !(map_transfer && s_passive_poll_owner);
     portEXIT_CRITICAL(&s_quiesce_owner_mux);
     TaskHandle_t worker;
     portENTER_CRITICAL(&s_state_mux);
@@ -385,6 +389,16 @@ bool d1l_route_store_persistence_should_yield(void)
         force_requester != NULL && current != force_requester &&
         current != worker;
     return quiesce_requested || force_flush_requested;
+}
+
+bool d1l_route_store_persistence_should_yield(void)
+{
+    return persistence_should_yield(false);
+}
+
+bool d1l_route_store_map_should_yield(void)
+{
+    return persistence_should_yield(true);
 }
 
 static bool force_flush_priority_begin(TaskHandle_t requester)
@@ -763,6 +777,7 @@ static esp_err_t route_store_worker_quiesce_begin(uint32_t timeout_ms,
     }
     portENTER_CRITICAL(&s_quiesce_owner_mux);
     s_quiesce_owner = current;
+    s_passive_poll_owner = !preempt;
     /* Wait-mode must not cancel the worker pass whose flush mutex we are
      * acquiring. Once ownership is established, however, direct Public/DM/
      * packet persistence does not hold that mutex and must yield before the
@@ -806,6 +821,16 @@ esp_err_t d1l_route_store_worker_quiesce_wait_begin(uint32_t timeout_ms)
     return route_store_worker_quiesce_begin(timeout_ms, false);
 }
 
+void d1l_route_store_worker_quiesce_exclusive(void)
+{
+    const TaskHandle_t current = xTaskGetCurrentTaskHandle();
+    portENTER_CRITICAL(&s_quiesce_owner_mux);
+    if (s_quiesce_owner == current) {
+        s_passive_poll_owner = false;
+    }
+    portEXIT_CRITICAL(&s_quiesce_owner_mux);
+}
+
 void d1l_route_store_worker_quiesce_end(void)
 {
     const TaskHandle_t current = xTaskGetCurrentTaskHandle();
@@ -814,6 +839,7 @@ void d1l_route_store_worker_quiesce_end(void)
         portEXIT_CRITICAL(&s_quiesce_owner_mux);
         return;
     }
+    s_passive_poll_owner = false;
     s_quiesce_owner = NULL;
     s_quiesce_requester = NULL;
     s_quiesce_preempt_requested = false;

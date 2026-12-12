@@ -3075,10 +3075,12 @@ static void cmd_storage_status(void)
     printf(",\"manager\":{\"running\":%s,\"state\":",
            bool_json(status.manager_running));
     print_json_string(status.manager_state ? status.manager_state : "BRIDGE_WAIT");
-    printf(",\"attempt\":%lu,\"backoff_ms\":%lu,\"force_nvs\":%s,"
+    printf(",\"attempt\":%lu,\"deferred_polls\":%lu,"
+           "\"backoff_ms\":%lu,\"force_nvs\":%s,"
            "\"initial_ping_timeouts\":%lu,\"bridge_response_seen\":%s,"
            "\"auto_reset_pending\":%s,\"auto_reset_attempted\":%s},\"sd\":{\"state\":",
            (unsigned long)status.manager_attempt,
+           (unsigned long)status.manager_deferred_polls,
            (unsigned long)status.manager_backoff_ms,
            bool_json(status.force_nvs),
            (unsigned long)status.manager_initial_ping_timeouts,
@@ -3318,10 +3320,12 @@ static void print_storage_manager_result(const char *cmd, esp_err_t ret,
            bool_json(retained_worker_quiesce_acquired),
            bool_json(status.manager_running));
     print_json_string(status.manager_state ? status.manager_state : "BRIDGE_WAIT");
-    printf(",\"attempt\":%lu,\"backoff_ms\":%lu,\"force_nvs\":%s,"
+    printf(",\"attempt\":%lu,\"deferred_polls\":%lu,"
+           "\"backoff_ms\":%lu,\"force_nvs\":%s,"
            "\"initial_ping_timeouts\":%lu,\"bridge_response_seen\":%s,"
            "\"auto_reset_pending\":%s,\"auto_reset_attempted\":%s},\"sd\":{\"state\":",
            (unsigned long)status.manager_attempt,
+           (unsigned long)status.manager_deferred_polls,
            (unsigned long)status.manager_backoff_ms,
            bool_json(status.force_nvs),
            (unsigned long)status.manager_initial_ping_timeouts,
@@ -3734,6 +3738,8 @@ static void cmd_map_provider_status(void)
            "\"visited_tiles\":%" PRIu64 ",\"cached_tiles\":%" PRIu64 ","
            "\"network_requests\":%" PRIu64 ","
            "\"downloaded_tiles\":%" PRIu64 ",\"failed_tiles\":%" PRIu64 ","
+           "\"downloaded_since_boot\":%" PRIu64 ","
+           "\"cancelled_since_boot\":%" PRIu64 ","
            "\"evicted_tiles\":%" PRIu64 ","
            "\"downloaded_bytes\":%" PRIu64 ","
            "\"cache_used_bytes\":%" PRIu64 ","
@@ -3761,6 +3767,7 @@ static void cmd_map_provider_status(void)
            prefetch.total_tiles, prefetch.visited_tiles,
            prefetch.cached_tiles, prefetch.network_requests,
            prefetch.downloaded_tiles, prefetch.failed_tiles,
+           prefetch.downloaded_since_boot, prefetch.cancelled_since_boot,
            prefetch.evicted_tiles, prefetch.downloaded_bytes,
            prefetch.cache_used_bytes, prefetch.estimated_bytes,
            prefetch.allocation_bytes,

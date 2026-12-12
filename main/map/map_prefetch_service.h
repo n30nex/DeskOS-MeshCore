@@ -36,6 +36,8 @@ typedef struct {
     uint64_t cached_tiles;
     uint64_t network_requests;
     uint64_t downloaded_tiles;
+    uint64_t downloaded_since_boot;
+    uint64_t cancelled_since_boot;
     uint64_t failed_tiles;
     uint64_t evicted_tiles;
     uint64_t downloaded_bytes;

@@ -1,4 +1,4 @@
-# MeshCore DeskOS D1L 1.12.1 User Guide
+# MeshCore DeskOS D1L 1.12.2 User Guide
 
 ## Presentation mode for a club demonstration
 
@@ -180,7 +180,7 @@ history for the Seeed SenseCAP Indicator D1L. DeskOS is a non-forwarding
 MeshCore client: it sends and receives user-requested traffic but does not
 repeat other devices' traffic.
 
-DeskOS 1.12.1 includes secure BLE companion access, public-data QR sharing,
+DeskOS 1.12.2 includes secure BLE companion access, public-data QR sharing,
 signed local updates with rollback, touch-first repeater management, and the
 guided bridge and SD installation path. The remaining intentional limits and
 D1L adaptations are in
@@ -331,6 +331,13 @@ The built-in OpenStreetMap Standard source displays
 at one zoom per visible generation while Map is open. Read-only Map probes
 never request tiles. Authorized-provider background prefetch pauses while the
 interactive Map is open and resumes after it closes.
+
+**Map > Options > Cache status** shows how many tiles the background worker
+has saved since startup. The count excludes tiles opened from the card and
+downloads for the current view. It survives pauses and changes to the planned
+area, and resets when the D1L restarts. The count describes work completed
+during this session. It does not measure how much of the area is available
+offline. Leave Map for Home to let automatic downloads continue.
 
 Automatic download starts in the background only when all of these are true:
 
@@ -555,7 +562,7 @@ private-message content, passwords, keys, or admin credentials.
 
 ## Installation
 
-Use the guided browser flasher or the published DeskOS D1L 1.12.1 download and
+Use the guided browser flasher or the published DeskOS D1L 1.12.2 download and
 follow its `START_HERE.md`.
 
 The browser waits for DeskOS to finish startup and verifies its exact build,

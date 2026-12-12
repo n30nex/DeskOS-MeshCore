@@ -35,9 +35,13 @@ esp_err_t d1l_route_store_worker_quiesce_begin(uint32_t timeout_ms);
 esp_err_t d1l_route_store_worker_quiesce_for_edit(uint32_t timeout_ms);
 /* Wait for the current retained persistence sequence without cancelling it. */
 esp_err_t d1l_route_store_worker_quiesce_wait_begin(uint32_t timeout_ms);
+/* Escalate a routine status poll before an actual reset or mount. */
+void d1l_route_store_worker_quiesce_exclusive(void);
 void d1l_route_store_worker_quiesce_end(void);
 /* True for non-owners once persistence preemption is requested or owned. */
 bool d1l_route_store_persistence_should_yield(void);
+/* Map transfers share the bridge command lock, not the retained stores. */
+bool d1l_route_store_map_should_yield(void);
 /* Copy the last fully published common scheduler pass without observing a
  * partially updated descriptor sequence. */
 void d1l_retained_store_worker_status(

@@ -667,7 +667,10 @@ def test_map_cache_status_is_read_only_and_reports_saved_work_honestly():
     assert "prefetch.selected_max_zoom" in cache_page
     assert "prefetch.cache_budget_mb" in cache_page
     assert '"(c) OpenStreetMap contributors"' in cache_page
-    assert 'map_render_header(parent, "Cache status", "Read-only readiness", "Back"' in cache_page
+    assert 'map_render_header(parent, "Cache status", subtitle, "Back"' in cache_page
+    assert "prefetch.downloaded_since_boot" in cache_page
+    assert "background save%s since boot" in cache_page
+    assert 'reason = "SD busy"' in cache_page
 
 
 def test_unsaved_map_location_uses_empty_fields_and_range_guidance():

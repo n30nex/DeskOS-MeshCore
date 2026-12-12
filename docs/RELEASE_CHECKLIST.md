@@ -9,6 +9,16 @@ SD-primary retained history when prepared storage is ready, visible live-only
 operation otherwise, and without silent default-NVS fallback. Historical RC2
 artifacts remain bound to their original `core_1_0` profile.
 
+## 1.12.2 background map downloads
+
+- Confirm that periodic status polls allow a background transfer to finish.
+  Check that forced saves, storage maintenance and visible Map still take priority.
+- Verify the saved-tile counter survives pauses, counts only successful new
+  background saves, and starts over on reboot. Check that a deferred probe
+  preserves the last actual SD result.
+- Install the signed preserving update on the D1L. Check storage, radio,
+  identity, history and provider choice, then verify the public downloads.
+
 ## 1.12.1 fresh installation repair
 
 - Compare the prepared cache and root manifests to the deployed RP2040 payload.

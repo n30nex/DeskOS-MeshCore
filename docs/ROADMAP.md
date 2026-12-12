@@ -31,7 +31,8 @@
 | **1.10.0** | Saved keyboard layouts and accented Latin entry at both text sizes | Exact build and device checks recorded in the tagged release |
 | **1.11.0** | Animated receive alerts for every enabled channel and DMs | Exact build and device checks recorded in the tagged release |
 | **1.12.0** | Reliable startup SD writes and large opt-in presentation previews | Exact restart, radio and display checks recorded in the tagged release |
-| **1.12.1** | Bridge-compatible card preparation, offline first setup and accurate map readiness | Release evidence belongs to the tagged build |
+| **1.12.1** | Bridge-compatible card preparation, offline first setup and accurate map readiness | Published as `v1.12.1` |
+| **1.12.2** | Background map transfers survive periodic SD checks, with a saved-tile count and separate storage wait diagnostics | Release evidence belongs to the tagged build |
 
 The release firmware is the ordinary public product. A controlled peer, Wi-Fi
 credentials, admin password, soak run, qualification firmware, or validation

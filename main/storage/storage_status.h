@@ -40,6 +40,7 @@ typedef struct {
     uint32_t sd_mount_error;
     uint32_t sd_mount_data;
     uint32_t manager_attempt;
+    uint32_t manager_deferred_polls;
     uint32_t manager_backoff_ms;
     uint32_t manager_initial_ping_timeouts;
     uint32_t bridge_status_refresh_failures;

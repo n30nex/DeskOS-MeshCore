@@ -977,6 +977,9 @@ static void storage_manager_run_once_owned(void)
     bool manual_remount_requested = false;
     manager_control_take(&force_nvs, &manual_reset_requested,
                          &manual_remount_requested);
+    if (force_nvs || manual_reset_requested || manual_remount_requested) {
+        d1l_route_store_worker_quiesce_exclusive();
+    }
     s_status.force_nvs = force_nvs;
     if (force_nvs) {
         apply_force_nvs_status();
@@ -1001,6 +1004,7 @@ static void storage_manager_run_once_owned(void)
     }
     if (!ping_already_valid && !manual_reset_requested &&
         claim_initial_bridge_reset()) {
+        d1l_route_store_worker_quiesce_exclusive();
         set_manager_state(D1L_STORAGE_MANAGER_BRIDGE_WAIT);
         esp_err_t reset_ret =
             d1l_rp2040_bridge_reset(D1L_STORAGE_MANAGER_RESET_HOLD_MS,
@@ -1083,6 +1087,7 @@ static void storage_manager_run_once_owned(void)
         (remount_requested ||
          strcmp(s_status.sd_state, "mount_required") == 0 ||
          strcmp(s_status.sd_state, "mount_pending") == 0)) {
+        d1l_route_store_worker_quiesce_exclusive();
         set_manager_state(D1L_STORAGE_MANAGER_MOUNT);
         ret = d1l_storage_status_mount(remount_requested ?
                                        D1L_STORAGE_RP2040_SD_PROBE_TIMEOUT_MS :
@@ -1122,7 +1127,14 @@ static void storage_manager_run_once(void)
         d1l_route_store_worker_quiesce_wait_begin(
             D1L_STORAGE_MANAGER_PASSIVE_QUIESCE_TIMEOUT_MS);
     if (retained_quiesce_ret != ESP_OK) {
-        s_status.last_error = retained_quiesce_ret;
+        /* A busy worker means no card probe took place. Keep the last
+         * actual probe result, including any unresolved media error. */
+        if (retained_quiesce_ret == ESP_ERR_TIMEOUT ||
+            retained_quiesce_ret == ESP_ERR_INVALID_STATE) {
+            ++s_status.manager_deferred_polls;
+        } else {
+            s_status.last_error = retained_quiesce_ret;
+        }
         s_status.manager_backoff_ms = 0;
         s_status.setup_action = "wait_for_retained_worker";
         s_status.note =

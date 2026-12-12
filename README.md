@@ -6,17 +6,24 @@
 
 <p align="center"><strong>A bright, touch-first MeshCore desk for the SenseCAP Indicator D1L.</strong></p>
 
-DeskOS **1.12.1** is the stable release for the SenseCAP Indicator D1L.
+DeskOS **1.12.2** is the stable release for the SenseCAP Indicator D1L.
 It uses the production `full_feature` profile with conditional SD-primary retained history
 (`conditional` storage mode).
 
-[Stable release](https://github.com/n30nex/DeskOS-MeshCore/releases/tag/v1.12.1)
+[Stable release](https://github.com/n30nex/DeskOS-MeshCore/releases/tag/v1.12.2)
 · [Browser flasher](https://flasher.canadaverse.org/)
 · [User guide](docs/USER_GUIDE_D1L.md)
 · [Product page](https://canadaverse.org/deskos/)
 
 The previous stable release is
-[1.12.0](https://github.com/n30nex/DeskOS-MeshCore/releases/tag/v1.12.0).
+[1.12.1](https://github.com/n30nex/DeskOS-MeshCore/releases/tag/v1.12.1).
+
+## What is new in 1.12.2
+
+Routine SD checks let background map downloads finish. Open **Map > Options >
+Cache status** to see how many tiles DeskOS has saved in the background since
+startup. The map on screen still takes priority, and a busy history writer no
+longer counts as a card timeout. See the [release notes](docs/RELEASE_NOTES_1.12.2.md).
 
 ## What is new in 1.12.1
 

@@ -63,6 +63,8 @@ static bool s_resume_key_valid;
 static uint64_t s_resume_index;
 static int64_t s_backoff_until_us;
 static uint64_t s_network_requests_total;
+static uint64_t s_downloaded_since_boot;
+static uint64_t s_cancelled_since_boot;
 
 static void set_phase(d1l_map_prefetch_status_t *status,
                       const char *phase,
@@ -86,6 +88,8 @@ static void publish_status(
     portENTER_CRITICAL(&s_status_lock);
     s_status = *status;
     s_status.network_requests = s_network_requests_total;
+    s_status.downloaded_since_boot = s_downloaded_since_boot;
+    s_status.cancelled_since_boot = s_cancelled_since_boot;
     s_status.worker_stack_bytes =
         D1L_MAP_PREFETCH_WORKER_STACK_BYTES;
     s_status.worker_stack_free_bytes =
@@ -168,7 +172,7 @@ static bool prefetch_continue(void *context)
 {
     const d1l_map_prefetch_continue_t *expected =
         (const d1l_map_prefetch_continue_t *)context;
-    if (!expected || d1l_route_store_persistence_should_yield() ||
+    if (!expected || d1l_route_store_map_should_yield() ||
         visible_map_active()) {
         return false;
     }
@@ -414,6 +418,9 @@ static void run_plan(const d1l_map_prefetch_plan_t *plan,
         }
         if (ret == ESP_OK) {
             ++status->downloaded_tiles;
+            if (!result.cache_hit) {
+                ++s_downloaded_since_boot;
+            }
             ++status->visited_tiles;
             status->downloaded_bytes += downloaded_len;
             note_resume_progress(index, plan->total_tiles);
@@ -427,6 +434,9 @@ static void run_plan(const d1l_map_prefetch_plan_t *plan,
             memset(&result, 0, sizeof(result));
             task_pause_after_network_tile();
             continue;
+        }
+        if (result.cancelled) {
+            ++s_cancelled_since_boot;
         }
         if (result.cancelled ||
             !prefetch_continue(&mutable_continuation) ||
@@ -630,6 +640,8 @@ static __attribute__((noinline)) void run_prefetch_pass(void)
             status.initialized = true;
             status.eligible = true;
             status.complete = true;
+            status.running = false;
+            status.paused_for_visible_map = false;
             status.location_set = true;
             status.wifi_connected = true;
             status.sd_ready = true;

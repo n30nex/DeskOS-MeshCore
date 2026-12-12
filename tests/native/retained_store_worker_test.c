@@ -482,6 +482,23 @@ static void mark_all_stores_dirty(void)
     assert(pthread_mutex_unlock(&s_store_mutex) == 0);
 }
 
+static void *observe_map_preemption(void *arg)
+{
+    const bool expect_map_yield = *(const bool *)arg;
+    /* A status poll still excludes direct history writes. Its bridge
+     * traffic must not abort a tile on the independent map worker. */
+    assert(d1l_route_store_persistence_should_yield());
+    assert(d1l_route_store_map_should_yield() == expect_map_yield);
+    return NULL;
+}
+
+static void check_map_preemption(bool expect_map_yield)
+{
+    pthread_t other;
+    assert(pthread_create(&other, NULL, observe_map_preemption, &expect_map_yield) == 0);
+    assert(pthread_join(other, NULL) == 0);
+}
+
 int main(void)
 {
     for (size_t i = 0U; i < D1L_RETAINED_STORE_SCHEDULER_MAX_STORES; ++i) {
@@ -497,6 +514,7 @@ int main(void)
     /* The forced caller has priority while the worker owns the active flush.
      * Unrelated producer tasks must yield so they cannot monopolize SD. */
     assert(d1l_route_store_persistence_should_yield());
+    assert(d1l_route_store_map_should_yield());
     assert(pthread_join(first_thread, NULL) == 0);
     assert(first.result == ESP_ERR_TIMEOUT);
     assert(!d1l_route_store_persistence_should_yield());
@@ -579,6 +597,18 @@ int main(void)
     assert(store_flush_calls(6U) == 2U);
     assert(store_flush_calls(7U) == 2U);
     assert(store_flush_calls(8U) == 2U);
+
+    for (unsigned i = 0; i < 3U; ++i) {
+        assert(d1l_route_store_worker_quiesce_wait_begin(500U) == ESP_OK);
+        check_map_preemption(false);
+        d1l_route_store_worker_quiesce_exclusive();
+        check_map_preemption(true);
+        d1l_route_store_worker_quiesce_end();
+    }
+    assert(d1l_route_store_worker_quiesce_begin(500U) == ESP_OK);
+    check_map_preemption(true);
+    d1l_route_store_worker_quiesce_end();
+    assert(!d1l_route_store_map_should_yield());
 
     puts("native retained-store worker lifecycle: ok");
     return 0;
