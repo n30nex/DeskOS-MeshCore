@@ -45,7 +45,8 @@ def test_prepare_is_plan_only_by_default_and_apply_is_verified(tmp_path):
     assert manifest.is_file()
     map_payload = json.loads(map_manifest.read_text(encoding="utf-8"))
     assert map_payload["schema"] == 2
-    assert map_payload["source"] == "nrcan-cbmt"
+    assert map_payload["source"] == "openstreetmap-standard"
+    assert map_payload["background_prefetch_supported"] is False
     receipt_payload = json.loads(receipt.read_text(encoding="utf-8"))
     assert receipt_payload["formats_sd"] is False
     assert receipt_payload["provider"]["source_id"] == "nrcan-cbmt"
