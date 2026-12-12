@@ -2,9 +2,9 @@
 
 #include <ctype.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
+#include "esp_rom_crc.h"
 #include "freertos/FreeRTOS.h"
 #include "hal/rp2040_bridge.h"
 #include "storage/map_tile_store.h"
@@ -145,31 +145,33 @@ bool d1l_map_tile_provider_uses_osm_standard(
             osm_standard_url(provider->url_template));
 }
 
-static const char *json_value(const char *json, const char *key)
+static const char *skip_space(const char *cursor)
 {
-    if (!json || !key) {
-        return NULL;
-    }
-    char needle[64];
-    const int written = snprintf(needle, sizeof(needle), "\"%s\"", key);
-    if (written <= 0 || (size_t)written >= sizeof(needle)) {
-        return NULL;
-    }
-    const char *cursor = strstr(json, needle);
-    if (!cursor) {
-        return NULL;
-    }
-    cursor += (size_t)written;
-    while (*cursor && isspace((unsigned char)*cursor)) {
-        ++cursor;
-    }
-    if (*cursor++ != ':') {
-        return NULL;
-    }
-    while (*cursor && isspace((unsigned char)*cursor)) {
+    while (*cursor == ' ' || *cursor == '\n' || *cursor == '\r' || *cursor == '\t') {
         ++cursor;
     }
     return cursor;
+}
+
+static const char *json_value(const char *json, const char *key)
+{
+    const size_t length = strlen(key);
+    const char *cursor = json;
+    while ((cursor = strchr(cursor, '"')) != NULL) {
+        ++cursor;
+        const char *end = strchr(cursor, '"');
+        if (!end) {
+            return NULL;
+        }
+        if ((size_t)(end - cursor) == length && memcmp(cursor, key, length) == 0) {
+            const char *colon = skip_space(end + 1U);
+            if (*colon == ':') {
+                return skip_space(colon + 1U);
+            }
+        }
+        cursor = end + 1U;
+    }
+    return NULL;
 }
 
 static bool json_string(const char *json,
@@ -233,16 +235,22 @@ static bool json_u32(const char *json, const char *key, uint32_t *out_value)
         return false;
     }
     const char *cursor = json_value(json, key);
-    if (!cursor || !isdigit((unsigned char)*cursor)) {
+    if (!cursor || *cursor < '0' || *cursor > '9') {
         return false;
     }
-    char *end = NULL;
-    const unsigned long value = strtoul(cursor, &end, 10);
-    if (end == cursor || value > UINT32_MAX ||
-        !(*end == ',' || *end == '}' || isspace((unsigned char)*end))) {
+    uint32_t value = 0U;
+    do {
+        const uint32_t digit = (uint32_t)(*cursor++ - '0');
+        if (value > (UINT32_MAX - digit) / 10U) {
+            return false;
+        }
+        value = value * 10U + digit;
+    } while (*cursor >= '0' && *cursor <= '9');
+    cursor = skip_space(cursor);
+    if (*cursor != ',' && *cursor != '}') {
         return false;
     }
-    *out_value = (uint32_t)value;
+    *out_value = value;
     return true;
 }
 
@@ -334,24 +342,13 @@ static esp_err_t seed_default_provider_config(void)
 {
     const size_t payload_size = sizeof(s_default_provider_manifest) - 1U;
     d1l_rp2040_file_result_t file = {0};
-    size_t offset = 0U;
-    while (offset < payload_size) {
-        const size_t remaining = payload_size - offset;
-        const size_t chunk =
-            remaining < D1L_RP2040_FILE_CHUNK_MAX ?
-                remaining : D1L_RP2040_FILE_CHUNK_MAX;
-        esp_err_t ret = d1l_rp2040_bridge_file_write(
-            D1L_MAP_PROVIDER_CONFIG_TMP_PATH, (uint32_t)offset,
-            (const uint8_t *)&s_default_provider_manifest[offset], chunk,
-            offset == 0U, &file, D1L_MAP_PROVIDER_FILE_TIMEOUT_MS);
-        if (ret != ESP_OK || file.length != (uint32_t)chunk) {
-            const esp_err_t failure = ret == ESP_OK ? ESP_FAIL : ret;
-            (void)d1l_rp2040_bridge_file_delete(
-                D1L_MAP_PROVIDER_CONFIG_TMP_PATH, &file,
-                D1L_MAP_PROVIDER_FILE_TIMEOUT_MS);
-            return failure;
-        }
-        offset += chunk;
+    const uint8_t *payload = (const uint8_t *)s_default_provider_manifest;
+    const esp_err_t written = d1l_rp2040_bridge_file_write_verified(
+        D1L_MAP_PROVIDER_CONFIG_TMP_PATH, payload, payload_size,
+        esp_rom_crc32_le(0U, payload, (uint32_t)payload_size),
+        NULL, NULL, &file, D1L_MAP_PROVIDER_FILE_TIMEOUT_MS);
+    if (written != ESP_OK) {
+        return written;
     }
 
     /*
@@ -380,8 +377,11 @@ static esp_err_t read_provider_config(char *buffer, size_t buffer_size,
     esp_err_t ret = d1l_rp2040_bridge_file_stat(
         D1L_MAP_PROVIDER_CONFIG_PATH, &stat,
         D1L_MAP_PROVIDER_FILE_TIMEOUT_MS);
-    if (ret != ESP_OK || !stat.ok || !stat.exists || stat.is_directory) {
-        return ret == ESP_OK ? ESP_ERR_NOT_FOUND : ret;
+    if (ret != ESP_OK || !stat.ok || stat.is_directory) {
+        return ret == ESP_OK ? ESP_ERR_INVALID_STATE : ret;
+    }
+    if (!stat.exists) {
+        return ESP_ERR_NOT_FOUND;
     }
     *config_bytes = stat.size;
     if (stat.size == 0U || stat.size >= buffer_size ||
@@ -539,12 +539,24 @@ esp_err_t d1l_map_tile_provider_refresh(
     const char *error_field = "read";
     esp_err_t read_ret = read_provider_config(json, sizeof(json), &config_bytes);
     if (read_ret == ESP_ERR_NOT_FOUND) {
-        (void)seed_default_provider_config();
+        const esp_err_t seed_ret = seed_default_provider_config();
+        /* Re-read even after a non-replacing rename lost a race to a valid
+         * provider. Report a failed seed only if the file is still absent. */
         read_ret = read_provider_config(json, sizeof(json), &config_bytes);
+        if (read_ret == ESP_ERR_NOT_FOUND && seed_ret != ESP_OK) {
+            error_field = "seed";
+            read_ret = seed_ret;
+        }
     }
     d1l_map_tile_provider_t provider = {0};
     esp_err_t ret = read_ret;
-    if (ret == ESP_OK) {
+    if (ret == ESP_OK && memchr(json, '\0', config_bytes)) {
+        error_field = "embedded_nul";
+        ret = ESP_ERR_INVALID_RESPONSE;
+    } else if (ret == ESP_OK && *skip_space(json) != '{') {
+        error_field = "document";
+        ret = ESP_ERR_INVALID_RESPONSE;
+    } else if (ret == ESP_OK) {
         ret = parse_provider_config(json, &provider, &error_field);
     }
     if (ret == ESP_ERR_NOT_FOUND) {

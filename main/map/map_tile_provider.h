@@ -44,6 +44,12 @@ typedef struct {
     uint32_t config_bytes;
 } d1l_map_tile_provider_status_t;
 
+static inline bool d1l_map_tile_provider_ready(const d1l_map_tile_provider_status_t *status)
+{
+    return status->refresh_generation > 0U && status->last_refresh_result == ESP_OK &&
+           status->provider.configured && status->provider.offline_storage_permitted;
+}
+
 void d1l_map_tile_provider_builtin(d1l_map_tile_provider_t *out_provider);
 void d1l_map_tile_provider_snapshot(d1l_map_tile_provider_t *out_provider);
 void d1l_map_tile_provider_status_snapshot(

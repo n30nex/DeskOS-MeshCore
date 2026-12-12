@@ -6,17 +6,27 @@
 
 <p align="center"><strong>A bright, touch-first MeshCore desk for the SenseCAP Indicator D1L.</strong></p>
 
-DeskOS **1.12.0** is the stable release for the SenseCAP Indicator D1L.
+DeskOS **1.12.1** is the stable release for the SenseCAP Indicator D1L.
 It uses the production `full_feature` profile with conditional SD-primary retained history
 (`conditional` storage mode).
 
-[Stable release](https://github.com/n30nex/DeskOS-MeshCore/releases/tag/v1.12.0)
+[Stable release](https://github.com/n30nex/DeskOS-MeshCore/releases/tag/v1.12.1)
 · [Browser flasher](https://flasher.canadaverse.org/)
 · [User guide](docs/USER_GUIDE_D1L.md)
 · [Product page](https://canadaverse.org/deskos/)
 
 The previous stable release is
-[1.11.0](https://github.com/n30nex/DeskOS-MeshCore/releases/tag/v1.11.0).
+[1.12.0](https://github.com/n30nex/DeskOS-MeshCore/releases/tag/v1.12.0).
+
+## What is new in 1.12.1
+
+Fresh installations now prepare the map cache expected by the existing RP2040
+bridge. The setup wizard checks offline map settings even if you skip location
+and Wi-Fi. Existing installations can return to Home while map settings need
+attention. No bridge update or card reformat is needed for this fix.
+
+See the [release notes](docs/RELEASE_NOTES_1.12.1.md) and
+[card recovery instructions](docs/D1L_SD_CARD_GUIDED_INSTALL.md#recover-a-card-from-an-earlier-install).
 
 ## What is new in 1.12.0
 

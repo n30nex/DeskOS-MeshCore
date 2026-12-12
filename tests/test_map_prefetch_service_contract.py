@@ -54,7 +54,7 @@ def test_authorized_default_provider_is_seeded_without_overwrite():
     }
     assert (
         "if (read_ret == ESP_ERR_NOT_FOUND) {\n"
-        "        (void)seed_default_provider_config();"
+        "        const esp_err_t seed_ret = seed_default_provider_config();"
     ) in provider
     assert "D1L_MAP_PROVIDER_CONFIG_PATH, false," in provider
 

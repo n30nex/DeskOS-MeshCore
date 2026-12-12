@@ -117,8 +117,8 @@
     }
   ],
   "production_source_pins": {
-    "main/app/app_model.c": "2ad02d37e2f8ce8936e852474e286290ea4ab1d29dae9182e878a3aaf4b37005",
-    "main/app/app_model.h": "1e46eef3a9be6a1382e5a8039d9c6196caf12dae015d2f42bfb01ec8dd1934b4",
+    "main/app/app_model.c": "c4da3567a93035a8e35096ce801cf64ef89ad3c47ba4397f753d024de1dc7c05",
+    "main/app/app_model.h": "f159a000419c22f6c8e4deeded4d557c6ea96da42752ce1cae77952fdefd3489",
     "main/app/settings_model.c": "fbf75f92086ad231832ae98669a6cb4800bb3368fa78d04f87bc0122a45eeba3",
     "main/app/settings_model.h": "f7fc9e0b5cb9b52e1c6c597f95cf8d48c2ae266d092031034d76b059372e83b6",
     "main/map/map_marker_truth.c": "cdcc05f02ee08b9e303efc7a63d4a28d9d00288b55527fce09b20436de9a6f7c",
@@ -127,7 +127,7 @@
     "main/map/map_math.h": "acaf12a2f2f66b08926b5cc191d058e093678d218449951cea2957fc055df4a5",
     "main/map/map_point_projection.c": "77cc6064eefb1ef2b74822468f629c6f98de921475db6e90e11de7127c317431",
     "main/map/map_point_projection.h": "4865c182004b8d4ba655b1c9d12a8b592f18c28faf523cd367431dc19e169c19",
-    "main/map/map_prefetch_service.c": "74ab7df6bee533ef7c61ba0b74ff221c7b89c113195ff4740727ad952f40116c",
+    "main/map/map_prefetch_service.c": "7c17f5c414e5f12929e75fb80ab37b395f21862e91cd52388c55613d5ca2b32c",
     "main/map/map_prefetch_service.h": "66a55eac73f640c552a95ee56e03b96cc51657bfa778737b62f7e0db4c9deb25",
     "main/map/map_view_service.c": "b8f3ef0be82ed23b64e90e11b00c75f04ea6d34db1fe2914cbd3ba4779fb6e4a",
     "main/map/map_view_service.h": "f8fe9f3167787e34bb2450f520ab594e2e622f5bf2c73470590663ce304250c2",

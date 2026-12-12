@@ -496,6 +496,7 @@ static void render_storage_map(
     d1l_ui_first_start_controller_t *controller)
 {
     begin_page(controller, D1L_UI_FIRST_START_STORAGE_MAP);
+    controller->media_ready = false;
     create_header(controller, "Verify storage & maps", "STEP 5 OF 6 - REQUIRED");
     create_label(
         controller->overlay,
@@ -505,7 +506,7 @@ static void render_storage_map(
     create_label(
         controller->overlay,
         "The SD card preparation tool can add authorized Natural Resources "
-        "Canada maps for offline use.",
+        "Canada maps for offline use. Location and Wi-Fi can wait.",
         D1L_FIRST_START_COLOR_MUTED, 16, 154, 448, true);
     controller->media_line = create_label(
         controller->overlay, "SD card: checking...",
@@ -515,7 +516,7 @@ static void render_storage_map(
         D1L_FIRST_START_COLOR_AMBER, 16, 302, 448, true);
     create_label(
         controller->overlay,
-        "Continue unlocks when the prepared card and offline maps are ready.",
+        "Continue unlocks after both checks pass. No tile download is needed.",
         D1L_FIRST_START_COLOR_MUTED, 16, 370, 448, true);
     create_navigation(controller, true, false, "Continue");
     if (controller->next_button && !controller->media_ready) {
@@ -658,16 +659,12 @@ bool d1l_ui_first_start_essential_ready(
         !snapshot->storage_rp2040_bridge_required ||
         snapshot->storage_direct_supported ||
         snapshot->storage_rp2040_bridge_ready;
-    const bool storage_and_maps_ready =
-        storage_service_ready &&
-        (!snapshot->onboarding_complete ||
-         d1l_ui_first_start_map_prepared(snapshot));
     return snapshot->board_ready &&
         snapshot->identity_ready &&
         snapshot->radio_ready &&
         snapshot->radio_applied &&
         !snapshot->radio_apply_pending &&
-        storage_and_maps_ready &&
+        storage_service_ready &&
         snapshot->ui_ready;
 }
 
@@ -685,14 +682,12 @@ static void update_readiness_rows(
         snapshot->identity_ready,
         snapshot->radio_ready && snapshot->radio_applied &&
             !snapshot->radio_apply_pending,
-        storage_service_ready &&
-            (!snapshot->onboarding_complete ||
-             d1l_ui_first_start_map_prepared(snapshot)),
+        storage_service_ready,
         snapshot->ui_ready,
     };
     const char *const names[5] = {
         "Display", "Identity", "Radio",
-        snapshot->onboarding_complete ? "Storage & maps" : "Storage service",
+        "Storage service",
         "UI",
     };
     unsigned ready_count = 0U;
@@ -749,7 +744,10 @@ static void update_storage_map_page(
     controller->media_ready = sd_ready && map_ready;
     if (object_valid(controller->media_line)) {
         const char *detail = "not found; prepare it on a computer";
-        if (snapshot->storage_sd_needs_fat32) {
+        if (snapshot->storage_sd_state &&
+            strcmp(snapshot->storage_sd_state, "deskos_manifest_invalid") == 0) {
+            detail = "check DeskOS files. Keep the card as FAT32.";
+        } else if (snapshot->storage_sd_needs_fat32) {
             detail = "found; prepare it as FAT32 on a computer";
         } else if (sd_ready) {
             detail = "ready";
@@ -767,9 +765,11 @@ static void update_storage_map_page(
     if (object_valid(controller->status_line)) {
         lv_label_set_text(
             controller->status_line,
-            map_ready ?
-                "Offline maps: ready" :
-                "Offline maps: not ready; run the SD card preparation tool");
+            !sd_ready ? "Offline maps: waiting for the card" :
+            map_ready ? "Offline maps: provider ready" :
+            snapshot->map_tile_provider_invalid ?
+                "Check offline-provider.json with the SD preparation tool." :
+                "Offline maps: checking provider...");
         lv_obj_set_style_text_color(
             controller->status_line,
             lv_color_hex(map_ready ? D1L_FIRST_START_COLOR_GREEN :

@@ -281,7 +281,11 @@ static void set_hero(const d1l_ui_storage_view_input_t *input,
     const char *guidance = "Status updates automatically.";
     uint32_t accent = COLOR_AMBER;
 
-    if (backend_is_live_only(input->node_store_backend) ||
+    if (text_equals(input->sd_state, "deskos_manifest_invalid")) {
+        state = "Check DeskOS files";
+        detail = "Card detected. History is live only.";
+        guidance = "Back up the card and check the DeskOS files on a computer.";
+    } else if (backend_is_live_only(input->node_store_backend) ||
         backend_is_live_only(input->contact_store_backend) ||
         backend_is_live_only(input->read_state_backend)) {
         state = "Live mesh only";

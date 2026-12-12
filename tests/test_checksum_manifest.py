@@ -215,3 +215,21 @@ def test_checksum_verifier_stays_python38_compatible():
 
     assert ".removeprefix(" not in source
     assert ".removesuffix(" not in source
+
+
+def test_helper_explains_extra_files_and_modified_payloads(tmp_path, monkeypatch, capsys):
+    app = tmp_path / "app.bin"
+    app.write_bytes(b"app")
+    (tmp_path / "SHA256SUMS.txt").write_text(
+        f"{hashlib.sha256(b'app').hexdigest()}  ./app.bin\n", encoding="ascii"
+    )
+    monkeypatch.setattr(sys, "argv", ["verify_package.py", str(tmp_path)])
+    assert verify_checksums_main() == 0
+    extra = tmp_path / ".directory"
+    extra.write_text("desktop file")
+    assert verify_checksums_main() == 1
+    assert "Unlisted package file: '.directory'" in capsys.readouterr().out
+    extra.unlink()
+    app.write_bytes(b"changed")
+    assert verify_checksums_main() == 1
+    assert "Checksum mismatch: 'app.bin'" in capsys.readouterr().out

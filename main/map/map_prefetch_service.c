@@ -463,19 +463,11 @@ static void run_plan(const d1l_map_prefetch_plan_t *plan,
 
 static __attribute__((noinline)) void run_prefetch_pass(void)
 {
-        d1l_settings_t settings = {0};
-        if (d1l_settings_public_snapshot(&settings) != ESP_OK ||
-            !settings.map_location_set) {
-            publish_waiting(
-                "location_required",
-                 "Set the device location to enable background maps",
-                 ESP_ERR_INVALID_STATE);
-            task_pause();
-            return;
-        }
-
+        /* First setup validates the card even when location and Wi-Fi were skipped. */
         d1l_storage_status_t storage = {0};
         d1l_storage_status(&storage);
+        const esp_err_t provider_ret =
+            d1l_map_tile_provider_refresh(&storage);
         if (!d1l_map_tile_store_sd_ready(&storage)) {
             publish_waiting(
                 "sd_required",
@@ -484,8 +476,6 @@ static __attribute__((noinline)) void run_prefetch_pass(void)
             task_pause();
             return;
         }
-        const esp_err_t provider_ret =
-            d1l_map_tile_provider_refresh(&storage);
         if (provider_ret != ESP_OK) {
             publish_waiting(
                 "provider_config",
@@ -496,6 +486,24 @@ static __attribute__((noinline)) void run_prefetch_pass(void)
         }
         d1l_map_tile_provider_t provider = {0};
         d1l_map_tile_provider_snapshot(&provider);
+        d1l_settings_t settings = {0};
+        if (d1l_settings_public_snapshot(&settings) != ESP_OK ||
+            !settings.map_location_set) {
+            d1l_map_prefetch_status_t status = {
+                .initialized = true,
+                .sd_ready = true,
+                .provider_configured = provider.configured,
+                .background_prefetch_permitted = provider.background_prefetch_permitted,
+                .cache_budget_mb = provider.cache_budget_mb,
+            };
+            snprintf(status.source_id, sizeof(status.source_id), "%s", provider.source_id);
+            set_phase(&status, "location_required",
+                      "Set the device location to enable background maps");
+            publish_status(&status);
+            task_pause();
+            return;
+        }
+
         if (!provider.configured ||
             !provider.offline_storage_permitted ||
             !provider.network_fetch_allowed ||

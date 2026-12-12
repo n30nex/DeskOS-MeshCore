@@ -116,7 +116,7 @@ def load_provider_manifest(tile_source: Path) -> dict:
     except (OSError, json.JSONDecodeError) as exc:
         raise PreparationError(f"invalid tile provider manifest: {exc}") from exc
     required_text = ("source_id", "attribution", "license_url")
-    if manifest.get("schema") != 1:
+    if not isinstance(manifest, dict) or type(manifest.get("schema")) is not int or manifest["schema"] != 1:
         raise PreparationError("tile provider manifest schema must be 1")
     if manifest.get("offline_storage_permitted") is not True:
         raise PreparationError(
@@ -181,6 +181,8 @@ def load_provider_manifest(tile_source: Path) -> dict:
             not isinstance(network_template, str)
             or len(network_template) > 192
             or not network_template.isascii()
+            or any(ord(ch) < 32 or ord(ch) > 126 for ch in network_template)
+            or "tile.openstreetmap.org" in network_template.lower()
             or '"' in network_template
             or "\\" in network_template
             or urlsplit(network_template).scheme != "https"
@@ -206,6 +208,9 @@ def load_provider_manifest(tile_source: Path) -> dict:
             "minimum_request_interval_ms must be 100 through 5000"
         )
     manifest["minimum_request_interval_ms"] = request_interval_ms
+    budget = manifest.get("cache_budget_mb", 18432)
+    if type(budget) is not int or not 256 <= budget <= 24576:
+        raise PreparationError("cache_budget_mb must be 256 through 24576")
     encoded = (
         json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
     ).encode("utf-8")
@@ -299,28 +304,41 @@ def destination_state(target: Path, items: Iterable[CopyItem]) -> list[dict]:
     return result
 
 
-def write_provider_metadata(target: Path, manifest: dict, apply: bool) -> dict:
+def write_provider_metadata(target: Path, manifest: dict, apply: bool, *, bundled: bool) -> dict:
     relative = Path(DESKOS_ROOT_NAME, "map", "offline-provider.json")
     destination = target / relative
-    payload = (
+    normalized = (
         json.dumps(manifest, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
     ).encode("utf-8")
-    digest = hashlib.sha256(payload).hexdigest()
+    payload = normalized
+    if bundled:
+        payload = (BUNDLE_ROOT / PROVIDER_MANIFEST_NAME).read_bytes()
+        if len(payload) > 1024 or json.loads(payload) != manifest:
+            raise PreparationError("bundled provider metadata changed during preparation")
     state = "copy"
     if destination.exists():
-        if not destination.is_file() or destination.read_bytes() != payload:
+        # Older desktop helpers sorted the keys. DeskOS can also have
+        # seeded a compact copy. Preserve only known encodings of the same file.
+        accepted = {payload, normalized}
+        if bundled:
+            accepted.add((json.dumps(manifest, separators=(",", ":")) + "\n").encode("ascii"))
+        if not destination.is_file() or destination.stat().st_size > 1024:
+            raise PreparationError(f"invalid provider metadata: {destination}")
+        payload = destination.read_bytes()
+        if payload not in accepted:
             raise PreparationError(
                 f"refusing to overwrite different provider metadata: {destination}"
             )
         state = "identical"
     elif apply:
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(payload)
+        with destination.open("xb") as handle:
+            handle.write(payload)
         if destination.read_bytes() != payload:
             raise PreparationError(f"provider metadata verification failed: {destination}")
     return {
         "relative": relative.as_posix(),
-        "sha256": digest,
+        "sha256": hashlib.sha256(payload).hexdigest(),
         "bytes": len(payload),
         "state": state,
     }
@@ -353,19 +371,22 @@ def prepare_runtime_directories(target: Path) -> list[str]:
     return prepared
 
 
-def write_receipt(target: Path, payload: dict) -> Path:
+def write_receipt(target: Path, payload: dict) -> Path | None:
     destination = target / DESKOS_ROOT_NAME / RECEIPT_NAME
     encoded = (
         json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
     ).encode("utf-8")
     if destination.exists():
-        if destination.read_bytes() == encoded:
+        if not destination.is_file():
+            raise PreparationError(f"invalid receipt path: {destination}")
+        if destination.stat().st_size == len(encoded) and destination.read_bytes() == encoded:
             return destination
-        raise PreparationError(
-            f"refusing to overwrite different receipt: {destination}"
-        )
+        # A prior preparation may use another mount point or manifest version.
+        # Keep its receipt intact. This run's verified inventory is in stdout.
+        return None
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(encoded)
+    with destination.open("xb") as handle:
+        handle.write(encoded)
     if destination.read_bytes() != encoded:
         raise PreparationError(f"receipt verification failed: {destination}")
     return destination
@@ -410,6 +431,9 @@ def main(argv: list[str] | None = None) -> int:
             provider, imported = tile_items(tile_source)
             items.extend(imported)
         planned = destination_state(Path(target_info["target"]), items)
+        provider_entry = write_provider_metadata(
+            Path(target_info["target"]), provider, False, bundled=not args.tiles_from
+        )
         receipt = {
             "schema": 1,
             "kind": "deskos_sd_preparation",
@@ -452,27 +476,26 @@ def main(argv: list[str] | None = None) -> int:
             }
             for entry in planned
         ]}
+        result["file_actions"].append(provider_entry)
+        receipt["files"].append({
+            key: provider_entry[key] for key in ("relative", "sha256", "bytes")
+        })
         if args.apply:
             apply_items(Path(target_info["target"]), planned)
             receipt["directories"] = prepare_runtime_directories(
                 Path(target_info["target"])
             )
-            if provider:
-                provider_entry = write_provider_metadata(
-                    Path(target_info["target"]), provider, True
-                )
-                receipt["files"].append(
-                    {
-                        key: provider_entry[key]
-                        for key in ("relative", "sha256", "bytes")
-                    }
-                )
-                result["file_actions"].append(provider_entry)
+            verified = write_provider_metadata(
+                Path(target_info["target"]), provider, True, bundled=not args.tiles_from
+            )
+            if verified["sha256"] != provider_entry["sha256"]:
+                raise PreparationError("provider metadata changed during preparation")
             receipt["applied"] = True
             result["applied"] = True
             result["files"] = receipt["files"]
             receipt_path = write_receipt(Path(target_info["target"]), receipt)
-            result["receipt"] = str(receipt_path)
+            result["receipt"] = str(receipt_path) if receipt_path else None
+            result["previous_receipt_preserved"] = receipt_path is None
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0
     except (OSError, PreparationError) as exc:

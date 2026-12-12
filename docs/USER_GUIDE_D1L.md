@@ -1,4 +1,4 @@
-# MeshCore DeskOS D1L 1.12.0 User Guide
+# MeshCore DeskOS D1L 1.12.1 User Guide
 
 ## Presentation mode for a club demonstration
 
@@ -180,7 +180,7 @@ history for the Seeed SenseCAP Indicator D1L. DeskOS is a non-forwarding
 MeshCore client: it sends and receives user-requested traffic but does not
 repeat other devices' traffic.
 
-DeskOS 1.12.0 includes secure BLE companion access, public-data QR sharing,
+DeskOS 1.12.1 includes secure BLE companion access, public-data QR sharing,
 signed local updates with rollback, touch-first repeater management, and the
 guided bridge and SD installation path. The remaining intentional limits and
 D1L adaptations are in
@@ -194,10 +194,11 @@ history. A populated SD card can take tens of seconds to load. Keep power
 connected until the readiness screen appears.
 
 Every boot begins with a full-screen readiness check. It shows live progress
-for **Display**, **Identity**, **Radio**, **Storage & maps**, and **UI** and
+for **Display**, **Identity**, **Radio**, **Storage service**, and **UI** and
 does not uncover Home until all five essential rows are green. Prepared
 SD-card and NRCan map-provider status is also shown explicitly: missing or
-unprepared media is reported as not ready, never as a successful check.
+unprepared media is reported separately. A missing map provider no longer
+blocks Home on a device that already finished setup.
 
 An already-configured device proceeds to Home without changing its retained
 settings. A factory-fresh device opens the first-start wizard:
@@ -213,12 +214,16 @@ settings. A factory-fresh device opens the first-start wizard:
 5. Verify the required SD and map readiness. Prepare the FAT32 card on a
    computer; DeskOS firmware never formats cards. The prepared-card workflow
    installs the authorized NRCan manifest at `map/offline-provider.json`.
-   **Continue** unlocks only when both are ready.
+   **Continue** unlocks when storage and the offline provider are ready.
+   You can skip both location and Wi-Fi. No map tile has to download.
+   If an older setup left a file named `manifest.json.bad`, keep it as a
+   backup. Power off, back up the card and run the current preparation tool
+   on your computer. Do not rename the rejected file back or reformat the card.
 6. Review the initial **Public**, **#bot**, and **#test** channels, then choose
    **Finish setup**.
 
 Wi-Fi remains optional for offline MeshCore use. The prepared FAT32 card and
-NRCan provider manifest are required for the complete 1.5 setup.
+an offline-authorized provider file are required to finish first setup.
 
 The dock is **Home**, **Chats**, **Contacts**, **Map**, and **Settings**.
 Home uses those same four destination names, so the card you open matches the
@@ -538,7 +543,7 @@ private-message content, passwords, keys, or admin credentials.
 
 ## Installation
 
-Use the guided browser flasher or the published DeskOS D1L 1.12.0 download and
+Use the guided browser flasher or the published DeskOS D1L 1.12.1 download and
 follow its `START_HERE.md`.
 
 The browser waits for DeskOS to finish startup and verifies its exact build,

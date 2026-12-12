@@ -598,10 +598,10 @@ static void apply_rp2040_sd_status(const d1l_rp2040_sd_status_t *sd)
     } else if (!sd->deskos_root_ready) {
         s_status.setup_action =
             strcmp(s_status.sd_state, "deskos_manifest_invalid") == 0 ?
-            "backup_reformat_fat32_on_computer" : "retry_storage_mount";
+            "check_deskos_files_on_computer" : "retry_storage_mount";
         s_status.note =
             strcmp(s_status.sd_state, "deskos_manifest_invalid") == 0 ?
-            "DeskOS files are invalid; back up the card and prepare FAT32 on a computer" :
+            "DeskOS files need attention. Back up the card and check the DeskOS manifests on a computer. Do not reformat." :
             "DeskOS files are not ready; retry storage mount to create the required folders";
     } else if (s_status.setup_required) {
         s_status.setup_action = "live_only_until_ready";

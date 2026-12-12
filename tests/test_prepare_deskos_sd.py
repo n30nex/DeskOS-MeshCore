@@ -1,4 +1,6 @@
+import ast
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -47,10 +49,19 @@ def test_prepare_is_plan_only_by_default_and_apply_is_verified(tmp_path):
     assert map_payload["schema"] == 2
     assert map_payload["source"] == "openstreetmap-standard"
     assert map_payload["background_prefetch_supported"] is False
+    sketch = (ROOT / "firmware/rp2040_sd_bridge/deskos_sd_bridge/deskos_sd_bridge.ino").read_text()
+    for name, installed in (("DESKOS_MANIFEST_PAYLOAD", manifest),
+                            ("DESKOS_MAP_MANIFEST_PAYLOAD", map_manifest)):
+        initializer = sketch.split(f"char {name}[] =", 1)[1].split(";", 1)[0]
+        bridge_bytes = "".join(ast.literal_eval(part) for part in
+                               re.findall(r'"(?:\\.|[^"\\])*"', initializer)).encode("ascii")
+        assert installed.read_bytes() == bridge_bytes
     receipt_payload = json.loads(receipt.read_text(encoding="utf-8"))
     assert receipt_payload["formats_sd"] is False
     assert receipt_payload["provider"]["source_id"] == "nrcan-cbmt"
-    assert (target / "deskos" / "map" / "offline-provider.json").is_file()
+    assert (target / "deskos/map/offline-provider.json").read_bytes() == (
+        ROOT / "sdcard/offline-tile-provider.json"
+    ).read_bytes()
     expected_directories = {
         "deskos/stores/messages/public",
         "deskos/stores/messages/dm",
@@ -74,6 +85,39 @@ def test_prepare_is_plan_only_by_default_and_apply_is_verified(tmp_path):
         item["state"] == "identical"
         for item in json.loads(repeated.stdout)["file_actions"]
     )
+
+
+def test_provider_conflict_is_found_before_any_card_write(tmp_path):
+    target = tmp_path / "card"
+    provider = target / "deskos/map/offline-provider.json"
+    provider.parent.mkdir(parents=True)
+    provider.write_bytes(b'{"custom":true}')
+    for flags in ([], ["--apply"]):
+        result = run_prepare("--target", str(target), "--skip-filesystem-check", *flags)
+        assert result.returncode == 2
+        assert "different provider metadata" in result.stderr
+        assert provider.read_bytes() == b'{"custom":true}'
+        assert not (target / "deskos/manifest.json").exists()
+
+
+def test_preparation_recognizes_previous_sorted_provider_and_preserves_bad_copy(tmp_path):
+    target = tmp_path / "card"
+    provider = target / "deskos/map/offline-provider.json"
+    provider.parent.mkdir(parents=True)
+    old = json.loads((ROOT / "sdcard/offline-tile-provider.json").read_text())
+    previous = (json.dumps(old, indent=2, sort_keys=True) + "\n").encode()
+    provider.write_bytes(previous)
+    bad = provider.with_name("manifest.json.bad")
+    bad.write_bytes(b"preserved old manifest")
+    receipt = target / "deskos/card-preparation-receipt.json"
+    receipt.write_bytes(b'{"kind":"deskos_sd_preparation","schema":1}')
+    result = run_prepare("--target", str(target), "--skip-filesystem-check", "--apply")
+    assert result.returncode == 0, result.stderr
+    assert provider.read_bytes() == previous
+    assert bad.read_bytes() == b"preserved old manifest"
+    assert json.loads(result.stdout)["previous_receipt_preserved"]
+    assert receipt.read_bytes() == b'{"kind":"deskos_sd_preparation","schema":1}'
+    assert provider.with_name("manifest.json").is_file()
 
 
 def test_prepare_refuses_overwrite_and_unlicensed_tile_import(tmp_path):

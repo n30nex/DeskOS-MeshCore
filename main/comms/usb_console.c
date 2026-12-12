@@ -3145,6 +3145,11 @@ static void cmd_storage_status(void)
     print_json_string(
         map_available && status.map_tile_backend ?
             status.map_tile_backend : "unavailable");
+    d1l_map_tile_provider_status_t map_provider = {0};
+    d1l_map_tile_provider_status_snapshot(&map_provider);
+    printf(",\"map_provider_ready\":%s",
+           bool_json(map_available && d1l_map_tile_store_sd_ready(&status) &&
+                     d1l_map_tile_provider_ready(&map_provider)));
     printf(",\"map_tile_cache_ready\":%s,\"map_tile_cache_policy\":",
            bool_json(
                map_available && d1l_map_tile_store_sd_ready(&status)));

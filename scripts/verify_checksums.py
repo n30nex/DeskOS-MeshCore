@@ -93,7 +93,7 @@ def verify_sha256_file(path: Path) -> bool:
         return False
 
 
-def verify_sha256_manifest(path: Path) -> bool:
+def verify_sha256_manifest(path: Path, *, explain: bool = False) -> bool:
     try:
         if is_link_or_reparse(path) or not path.is_file():
             return False
@@ -115,10 +115,18 @@ def verify_sha256_manifest(path: Path) -> bool:
         except ValueError:
             return False
         if relative in listed:
+            if explain:
+                print(f"Duplicate checksum entry: {relative.as_posix()!r}")
             return False
         listed.add(relative)
         try:
-            if not target.is_file() or sha256_file(target).lower() != expected:
+            if not target.is_file():
+                if explain:
+                    print(f"Missing package file: {relative.as_posix()!r}")
+                return False
+            if sha256_file(target).lower() != expected:
+                if explain:
+                    print(f"Checksum mismatch: {relative.as_posix()!r}")
                 return False
         except OSError:
             return False
@@ -139,6 +147,9 @@ def verify_sha256_manifest(path: Path) -> bool:
                 return False
     except (OSError, RuntimeError, ValueError):
         return False
+    if explain and actual - listed:
+        extra = sorted(actual - listed)
+        print(f"Unlisted package file: {extra[0].as_posix()!r} ({len(extra)} extra)")
     return listed == actual
 
 
@@ -169,13 +180,14 @@ def main() -> int:
     sha_files = list(root.rglob("*.sha256"))
     manifests = list(root.rglob("SHA256SUMS.txt"))
     failed = [path for path in sha_files if not verify_sha256_file(path)]
-    failed.extend(path for path in manifests if not verify_sha256_manifest(path))
+    failed.extend(path for path in manifests if not verify_sha256_manifest(path, explain=True))
     for path in sha_files:
         print(f"{'FAIL' if path in failed else 'OK'} {path}")
     for path in manifests:
         print(f"{'FAIL' if path in failed else 'OK'} {path}")
-    if not verify_checksum_tree(root):
+    if failed or not verify_checksum_tree(root):
         print(f"FAIL {root / 'SHA256SUMS.txt'} (required root coverage)")
+        print("Extract the complete ZIP into a new, empty folder and run the helper there.")
         return 1
     return 0
 

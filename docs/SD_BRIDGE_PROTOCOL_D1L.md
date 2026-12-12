@@ -230,9 +230,11 @@ card prepared on a computer. When a FAT32 card mounts and `/deskos` is missing,
 the bridge creates the required DeskOS folders and manifests. If an existing
 DeskOS manifest is invalid, the bridge preserves it as `.bad`, reports
 `deskos_manifest_invalid`, and leaves file operations disabled so the ESP32
-keeps NVS fallback active with user-facing repair guidance. When no card is
-present, the ESP32 uses NVS fallback. When a card is not FAT32 or unmountable,
-the ESP32 also keeps NVS fallback active. Do not add developer-only,
+reports live-only history with repair guidance in the conditional profile.
+The prepared map cache manifest must match the bridge's schema-2 interactive
+OpenStreetMap cache. The ESP32 reads offline permissions and source settings
+separately from `deskos/map/offline-provider.json`. A missing or unusable card
+does not silently redirect retained history to NVS. Do not add developer-only,
 serial-only, UI, or script-only format paths.
 
 ## Generic File Operations

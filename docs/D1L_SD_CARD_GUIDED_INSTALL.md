@@ -16,7 +16,8 @@ replacing a different existing file.
 
 The browser cannot and does not format the card. After preparation, insert it
 in the D1L and choose **Verify in DeskOS** to confirm that the RP2040 bridge can
-mount it and open the DeskOS data root.
+mount it and open the DeskOS data root. A fresh install also checks the
+offline map provider. Preserving updates can finish without an SD card.
 
 ### Release-package script
 
@@ -41,7 +42,28 @@ The preparer:
 - never formats the card;
 - refuses to overwrite a different existing file;
 - verifies every copied file by SHA-256; and
-- writes `deskos/card-preparation-receipt.json`.
+- writes `deskos/card-preparation-receipt.json` when absent. A different old
+  receipt stays intact and the current inventory appears in the command output.
+
+## Recover a card from an earlier install
+
+If setup reports `deskos_manifest_invalid` or stalls at step 5, update the ESP32
+using the preserving path. Power the D1L off before moving its card to a reader.
+Back up the card, then run the current SD preparation tool. Keep any
+`manifest.json.bad` copy. If the tool reports a conflict at
+`deskos/map/manifest.json`, move that older cache manifest into your backup
+and run the tool again. Keep your saved stores, map tiles and custom provider.
+The tool never replaces a conflicting provider. Verify its settings separately
+if the wizard flags `offline-provider.json`.
+
+The small cache manifest describes the bridge's built-in interactive cache.
+The separate provider file governs offline tiles. These files have different
+purposes and should never be substituted for each other. A working bridge
+does not need to be reflashed. There is no need to format the card.
+
+If the desktop helper flags an unlisted or changed file, unpack the complete
+ZIP into a new empty directory. Keep downloads and editor files outside it.
+The check covers every file, including extras that a list-only hash check misses.
 
 ## Included Map Provider
 

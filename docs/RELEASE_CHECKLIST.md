@@ -9,6 +9,17 @@ SD-primary retained history when prepared storage is ready, visible live-only
 operation otherwise, and without silent default-NVS fallback. Historical RC2
 artifacts remain bound to their original `core_1_0` profile.
 
+## 1.12.1 fresh installation repair
+
+- Compare the prepared cache and root manifests to the deployed RP2040 payload.
+  Check that the desktop and browser tools agree and refuse conflicting files.
+- Test skipped location, offline startup, invalid providers, and missing or
+  changed package files. Preserve existing custom map settings and history.
+- Verify the exact signed build, a preserving D1L install, provider and storage
+  diagnostics, and the real browser console. Record any untested clean-install
+  hardware steps separately. Never reset a user's device to test onboarding.
+- Publish matching documentation, flasher assets and recovery guidance.
+
 ## 1.12.0 startup storage and presentation release
 
 - Reproduce a slow card write and late-response sequence in the native UART

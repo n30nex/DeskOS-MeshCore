@@ -47,19 +47,14 @@ def test_every_boot_readiness_overlay_gates_on_five_truthful_essential_rows():
         "snapshot->radio_applied",
         "!snapshot->radio_apply_pending",
         "snapshot->storage_rp2040_bridge_ready",
-        "snapshot->onboarding_complete",
-        "d1l_ui_first_start_map_prepared(snapshot)",
+        "storage_service_ready &&",
         "snapshot->ui_ready",
     ):
         assert field in ready
     for label in ('"Display"', '"Identity"', '"Radio"', '"UI"'):
         assert label in rows
-    assert (
-        'snapshot->onboarding_complete ? "Storage & maps" : "Storage service"'
-        in rows
-    )
-    assert "snapshot->onboarding_complete" in rows
-    assert "d1l_ui_first_start_map_prepared(snapshot)" in rows
+    assert '"Storage service"' in rows
+    assert "d1l_ui_first_start_map_prepared(snapshot)" not in ready
     assert '"%u of 5 essential systems ready"' in rows
     assert '"SD card: %s   Offline maps: %s"' in rows
     assert '"Needs FAT32"' in rows
@@ -167,7 +162,7 @@ def test_radio_storage_map_and_channels_are_production_truth_not_test_gates():
     assert "DeskOS never formats cards." in storage
     assert '"STEP 5 OF 6 - REQUIRED"' in storage
     assert '"DeskOS uses a prepared FAT32 SD card for saved data and offline maps.' in storage
-    assert '"Canada maps for offline use."' in storage
+    assert "Canada maps for offline use." in storage
     assert "map/offline-provider.json" not in storage
     assert "controller->next_button, LV_STATE_DISABLED" in storage
     assert "d1l_storage_status_mount" not in source
@@ -228,11 +223,8 @@ def test_snapshot_exposes_actual_provider_configuration_for_truthful_map_status(
     source = read("main/ui/ui_first_start.c")
 
     assert "bool map_tile_provider_configured;" in header
-    assert "d1l_map_tile_provider_snapshot(&map_provider)" in model
-    assert (
-        "snapshot->map_tile_provider_configured = map_provider.configured;"
-        in model
-    )
+    assert "d1l_map_tile_provider_status_snapshot(&map_provider)" in model
+    assert "d1l_map_tile_provider_ready(&map_provider)" in model
     assert "snapshot->map_tile_provider_configured" in source
 
 

@@ -420,9 +420,12 @@ void d1l_app_model_snapshot(d1l_app_snapshot_t *snapshot)
     snapshot->map_tile_cache_ready = d1l_map_tile_store_sd_ready(&storage);
     snapshot->map_tile_render_supported = D1L_MAP_TILE_RENDER_SUPPORTED;
     snapshot->map_tile_sideload_supported = false;
-    d1l_map_tile_provider_t map_provider = {0};
-    d1l_map_tile_provider_snapshot(&map_provider);
-    snapshot->map_tile_provider_configured = map_provider.configured;
+    d1l_map_tile_provider_status_t map_provider = {0};
+    d1l_map_tile_provider_status_snapshot(&map_provider);
+    snapshot->map_tile_provider_configured = d1l_map_tile_provider_ready(&map_provider);
+    snapshot->map_tile_provider_invalid =
+        map_provider.last_refresh_result == ESP_ERR_INVALID_RESPONSE ||
+        map_provider.last_refresh_result == ESP_ERR_INVALID_SIZE;
     snapshot->map_location_set = settings.map_location_set;
     snapshot->map_center_source = D1L_MAP_CENTER_SOURCE_UNKNOWN;
     if (settings.map_location_set &&

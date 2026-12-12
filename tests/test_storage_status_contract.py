@@ -144,7 +144,8 @@ def test_storage_status_service_is_boot_safe_and_live_only_without_sd():
     assert "sd->probe_error == 3U || sd->probe_error == 4U" in source
     assert "mount_failed_with_diag" in source
     assert source.index("mount_failed_with_diag") < source.index("prepare_fat32_on_computer")
-    assert "backup_reformat_fat32_on_computer" in source
+    assert "check_deskos_files_on_computer" in source
+    assert "backup_reformat_fat32_on_computer" not in source
     assert '"store_migration_pending"' in source
     assert "file_ops_supported" in header
     assert "atomic_rename_supported" in header
