@@ -3681,6 +3681,11 @@ static void cmd_map_provider_status(void)
     printf(",\"provider_repair_requested\":%s,\"provider_repair_result\":",
            bool_json(provider_status.repair_requested));
     print_json_string(esp_err_to_name(provider_status.repair_result));
+    printf(",\"provider_repair_stage\":");
+    print_json_string(provider_status.repair_stage);
+    printf(",\"provider_repeated_invalid_read\":%s,\"provider_default_matching_bytes\":%lu",
+           bool_json(provider_status.repeated_invalid_read),
+           (unsigned long)provider_status.default_bytes_matching);
     printf(",\"source_id\":");
     print_json_string(provider.source_id);
     printf(",\"network_url_redacted\":true,"

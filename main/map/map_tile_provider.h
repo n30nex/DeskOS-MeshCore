@@ -44,6 +44,9 @@ typedef struct {
     uint32_t config_bytes;
     bool repair_requested;
     esp_err_t repair_result;
+    const char *repair_stage;
+    bool repeated_invalid_read;
+    uint32_t default_bytes_matching;
 } d1l_map_tile_provider_status_t;
 
 static inline bool d1l_map_tile_provider_ready(const d1l_map_tile_provider_status_t *status)

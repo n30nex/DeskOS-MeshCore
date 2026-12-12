@@ -95,7 +95,7 @@ def test_provider_console_status_is_cached_atomic_and_fail_closed():
     assert refresh.count("publish_refresh_result(") == 2
     assert (
         "publish_refresh_result(\n"
-        "        ret, ret == ESP_OK ? &provider : NULL, error_field, config_bytes, invalid_crc);"
+        "        ret, ret == ESP_OK ? &provider : NULL, error_field, config_bytes, invalid_crc, matching);"
         in refresh
     )
     assert publish.index("if (result == ESP_OK && provider)") < publish.index(
