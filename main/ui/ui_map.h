@@ -19,6 +19,7 @@ typedef struct {
     lv_event_cb_t close_options;
     lv_event_cb_t open_location;
     lv_event_cb_t open_cache_status;
+    lv_event_cb_t switch_map_source;
     lv_event_cb_t back_to_options;
     lv_event_cb_t close_location;
     lv_event_cb_t save_location;

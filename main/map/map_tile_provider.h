@@ -27,6 +27,7 @@ typedef struct {
     char attribution[D1L_MAP_PROVIDER_ATTRIBUTION_MAX + 1U];
     char license_url[D1L_MAP_PROVIDER_LICENSE_URL_MAX + 1U];
     bool configured;
+    bool from_firmware;
     bool network_fetch_allowed;
     bool offline_storage_permitted;
     bool background_prefetch_permitted;
@@ -42,11 +43,7 @@ typedef struct {
     uint32_t refresh_generation;
     const char *error_field;  /* Static field name only, never a value from SD. */
     uint32_t config_bytes;
-    bool repair_requested;
-    esp_err_t repair_result;
-    const char *repair_stage;
-    bool repeated_invalid_read;
-    uint32_t default_bytes_matching;
+    bool inconsistent_reads;
 } d1l_map_tile_provider_status_t;
 
 static inline bool d1l_map_tile_provider_ready(const d1l_map_tile_provider_status_t *status)
@@ -59,8 +56,7 @@ void d1l_map_tile_provider_builtin(d1l_map_tile_provider_t *out_provider);
 void d1l_map_tile_provider_snapshot(d1l_map_tile_provider_t *out_provider);
 void d1l_map_tile_provider_status_snapshot(
     d1l_map_tile_provider_status_t *out_status);
-/* USB confirmation only. The sole map worker revalidates the same invalid file. */
-esp_err_t d1l_map_tile_provider_request_repair(void);
+void d1l_map_tile_provider_invalidate(void);
 bool d1l_map_tile_provider_uses_osm_standard(
     const d1l_map_tile_provider_t *provider);
 esp_err_t d1l_map_tile_provider_refresh(

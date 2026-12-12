@@ -4,6 +4,7 @@
 #include "lvgl.h"
 #include "ui/ui_receive_animation.h"
 #include "ui/ui_typography.h"
+#include "ui/ui_first_start.h"
 
 static uint16_t pixels[480 * 480];
 static unsigned clicks;
@@ -42,6 +43,61 @@ static void pointer_read(lv_indev_drv_t *driver, lv_indev_data_t *data)
 }
 static void clicked(lv_event_t *event) { (void)event; ++clicks; }
 
+static void test_offline_wizard(lv_obj_t *screen)
+{
+    d1l_ui_first_start_controller_t wizard = {0};
+    d1l_app_snapshot_t status = {
+        .board_ready = true, .identity_ready = true, .radio_ready = true,
+        .radio_applied = true, .ui_ready = true, .storage_rp2040_bridge_required = true,
+        .storage_rp2040_bridge_ready = true, .release_capabilities.sd_history = true,
+    };
+    assert(d1l_ui_first_start_create(&wizard, screen));
+    d1l_ui_first_start_update(&wizard, &status);
+    tick(700);
+    d1l_ui_first_start_update(&wizard, &status);
+    assert(wizard.stage == D1L_UI_FIRST_START_NAME);
+    lv_textarea_set_text(wizard.primary_textarea, "Demo Desk");
+    lv_event_send(wizard.next_button, LV_EVENT_CLICKED, NULL);
+    lv_event_send(wizard.skip_button, LV_EVENT_CLICKED, NULL); /* Location */
+    lv_event_send(wizard.skip_button, LV_EVENT_CLICKED, NULL); /* Wi-Fi */
+    lv_event_send(wizard.next_button, LV_EVENT_CLICKED, NULL); /* Radio */
+    assert(wizard.stage == D1L_UI_FIRST_START_STORAGE_MAP);
+    status.storage_sd_present = status.storage_sd_mounted = true;
+    status.storage_sd_data_root_ready = status.map_tile_cache_ready = true;
+    status.map_tile_provider_invalid = true;
+    d1l_ui_first_start_update(&wizard, &status);
+    tick(650); capture("setup-invalid", 0);
+    assert(lv_obj_has_state(wizard.next_button, LV_STATE_DISABLED));
+    /* An opacity layer could make Continue invisible while still clickable.
+     * Verify visible pixels separately from LVGL state and input dispatch. */
+    const uint16_t disabled = pixels[448 * 480 + 150];
+    assert(disabled != pixels[412 * 480 + 150]);
+    assert(!lv_obj_has_flag(wizard.skip_button, LV_OBJ_FLAG_HIDDEN));
+    lv_event_send(wizard.skip_button, LV_EVENT_CLICKED, NULL);
+    assert(lv_obj_has_state(wizard.next_button, LV_STATE_DISABLED));
+    status.canada_maps = true;
+    status.map_tile_provider_invalid = false;
+    status.map_tile_provider_configured = true;
+    d1l_ui_first_start_update(&wizard, &status);
+    tick(650); capture("setup-ready", 0);
+    assert(!lv_obj_has_state(wizard.next_button, LV_STATE_DISABLED));
+    assert(pixels[448 * 480 + 150] != disabled);
+    assert(pixels[448 * 480 + 150] != pixels[412 * 480 + 150]);
+    pointer_y = 448; pressed = true; tick(100); pressed = false; tick(100);
+    assert(wizard.stage == D1L_UI_FIRST_START_CHANNELS);
+    lv_event_send(wizard.back_button, LV_EVENT_CLICKED, NULL);
+    assert(lv_obj_has_state(wizard.next_button, LV_STATE_DISABLED));
+    d1l_ui_first_start_update(&wizard, &status);
+    lv_event_send(wizard.next_button, LV_EVENT_CLICKED, NULL);
+    lv_event_send(wizard.next_button, LV_EVENT_CLICKED, NULL);
+    assert(wizard.stage == D1L_UI_FIRST_START_FINISHING);
+    status.onboarding_complete = true;
+    d1l_ui_first_start_update(&wizard, &status);
+    assert(!d1l_ui_first_start_visible(&wizard));
+    lv_obj_del(wizard.overlay);
+    pointer_y = 20;
+}
+
 int main(int argc, char **argv)
 {
     output_dir = argc > 1 ? argv[1] : NULL;
@@ -56,6 +112,10 @@ int main(int argc, char **argv)
     pointer.type = LV_INDEV_TYPE_POINTER; pointer.read_cb = pointer_read; lv_indev_drv_register(&pointer);
     lv_obj_t *screen = lv_scr_act();
     lv_obj_set_style_bg_color(screen, lv_color_hex(0x17191A), 0);
+    test_offline_wizard(screen);
+    d1l_ui_typography_set_size(1);
+    test_offline_wizard(screen);
+    d1l_ui_typography_set_size(0);
     lv_obj_t *title = d1l_ui_label_create(screen); lv_label_set_text(title, "DeskOS");
     lv_obj_set_style_text_color(title, lv_color_hex(0xF4F7FB), 0); lv_obj_set_pos(title, 12, 12);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);

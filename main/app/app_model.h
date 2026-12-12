@@ -149,6 +149,7 @@ typedef struct {
     bool map_tile_sideload_supported;
     bool map_tile_provider_configured;
     bool map_tile_provider_invalid;
+    bool canada_maps;
     bool map_location_set;
     d1l_map_center_source_t map_center_source;
     bool map_marker_age_reference_valid;
@@ -407,6 +408,7 @@ esp_err_t d1l_app_model_mark_dm_thread_read(const char *fingerprint);
 esp_err_t d1l_app_model_request_advert(bool flood);
 esp_err_t d1l_app_model_queue_advert(bool flood, uint32_t *out_request_id);
 esp_err_t d1l_app_model_set_map_location(int32_t lat_e7, int32_t lon_e7);
+esp_err_t d1l_app_model_set_canada_maps(bool enabled);
 esp_err_t d1l_app_model_set_companion_map_location(
     int32_t lat_e7, int32_t lon_e7);
 esp_err_t d1l_app_model_clear_map_location(void);

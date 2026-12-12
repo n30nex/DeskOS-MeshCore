@@ -7,11 +7,11 @@
 #include "esp_rom_crc.h"
 #include "freertos/FreeRTOS.h"
 #include "hal/rp2040_bridge.h"
+#include "hal/display_preferences.h"
 #include "storage/map_tile_store.h"
 
 #define D1L_MAP_PROVIDER_FILE_TIMEOUT_MS 10000U
 #define D1L_MAP_PROVIDER_CONFIG_TMP_PATH "map/offline-provider.tmp"
-#define D1L_MAP_PROVIDER_BACKUP_PATH "map/offline-provider.bad"
 #define D1L_MAP_PROVIDER_DEFAULT_AVERAGE_TILE_BYTES (64U * 1024U)
 
 static const char s_default_provider_manifest[] =
@@ -42,13 +42,7 @@ static uint32_t s_provider_refresh_generation;
 static const char *s_provider_error_field;
 static uint32_t s_provider_config_bytes;
 static uint32_t s_invalid_crc;
-static uint32_t s_repair_crc;
-static uint32_t s_repair_generation;
-static bool s_repair_requested;
-static esp_err_t s_repair_result = ESP_ERR_INVALID_STATE;
-static const char *s_repair_stage = "idle";
-static bool s_repeated_invalid_read;
-static uint32_t s_default_bytes_matching;
+static bool s_inconsistent_reads;
 
 static bool source_id_valid(const char *value)
 {
@@ -325,19 +319,14 @@ void d1l_map_tile_provider_status_snapshot(
         s_provider_refresh_generation;
     out_status->error_field = s_provider_error_field;
     out_status->config_bytes = s_provider_config_bytes;
-    out_status->repair_requested = s_repair_requested;
-    out_status->repair_result = s_repair_result;
-    out_status->repair_stage = s_repair_stage;
-    out_status->repeated_invalid_read = s_repeated_invalid_read;
-    out_status->default_bytes_matching = s_default_bytes_matching;
+    out_status->inconsistent_reads = s_inconsistent_reads;
     portEXIT_CRITICAL(&s_provider_lock);
 }
 
 static void publish_refresh_result(
     esp_err_t result,
     const d1l_map_tile_provider_t *provider,
-    const char *error_field, uint32_t config_bytes, uint32_t invalid_crc,
-    uint32_t default_bytes_matching)
+    const char *error_field, uint32_t config_bytes, uint32_t invalid_crc)
 {
     portENTER_CRITICAL(&s_provider_lock);
     if (result == ESP_OK && provider) {
@@ -345,10 +334,9 @@ static void publish_refresh_result(
         s_provider_initialized = true;
     }
     s_provider_error_field = result == ESP_OK ? NULL : error_field;
-    s_repeated_invalid_read = result == ESP_ERR_INVALID_RESPONSE &&
+    s_inconsistent_reads = result == ESP_ERR_INVALID_RESPONSE &&
         s_provider_last_refresh_result == ESP_ERR_INVALID_RESPONSE &&
-        s_provider_config_bytes == config_bytes && s_invalid_crc == invalid_crc;
-    s_default_bytes_matching = default_bytes_matching;
+        s_provider_config_bytes == config_bytes && s_invalid_crc != invalid_crc;
     s_provider_config_bytes = config_bytes;
     s_invalid_crc = invalid_crc;
     s_provider_last_refresh_result = result;
@@ -358,49 +346,17 @@ static void publish_refresh_result(
     portEXIT_CRITICAL(&s_provider_lock);
 }
 
-esp_err_t d1l_map_tile_provider_request_repair(void)
+void d1l_map_tile_provider_invalidate(void)
 {
-    d1l_retained_blob_store_backend_state_t backend = {0};
-    if (!d1l_retained_blob_store_backend_state(D1L_RETAINED_BLOB_STORE_ROUTES,
-                                                &backend) || !backend.enabled) {
-        return ESP_ERR_INVALID_STATE;
-    }
-    esp_err_t result = ESP_ERR_INVALID_STATE;
     portENTER_CRITICAL(&s_provider_lock);
-    if (!s_repair_requested && s_repair_result != ESP_ERR_NOT_FINISHED &&
-        s_provider_last_refresh_result == ESP_ERR_INVALID_RESPONSE &&
-        s_provider_config_bytes > 0U) {
-        s_repair_crc = s_invalid_crc;
-        s_repair_generation = backend.generation;
-        s_repair_requested = true;
-        s_repair_stage = "queued";
-        s_repair_result = ESP_ERR_NOT_FINISHED;
-        result = ESP_OK;
-    }
+    s_provider.configured = false;
+    s_provider.network_fetch_allowed = false;
+    s_provider.offline_storage_permitted = false;
+    s_provider.background_prefetch_permitted = false;
+    s_provider_last_refresh_result = ESP_ERR_INVALID_STATE;
+    s_provider_error_field = NULL;
+    s_inconsistent_reads = false;
     portEXIT_CRITICAL(&s_provider_lock);
-    return result;
-}
-
-static esp_err_t preserve_invalid_config(uint32_t expected_generation, const char **stage)
-{
-    *stage = "backup_check";
-    d1l_rp2040_file_result_t file = {0};
-    esp_err_t ret = d1l_rp2040_bridge_file_stat(
-        D1L_MAP_PROVIDER_BACKUP_PATH, &file, D1L_MAP_PROVIDER_FILE_TIMEOUT_MS);
-    if (ret != ESP_OK || !file.ok || file.exists) {
-        return ret == ESP_OK ? ESP_ERR_INVALID_STATE : ret;
-    }
-    *stage = "card_changed";
-    d1l_retained_blob_store_backend_state_t backend = {0};
-    if (!d1l_retained_blob_store_backend_state(D1L_RETAINED_BLOB_STORE_ROUTES,
-                                                &backend) || !backend.enabled ||
-        backend.generation != expected_generation) {
-        return ESP_ERR_INVALID_STATE;
-    }
-    *stage = "backup";
-    return d1l_rp2040_bridge_file_rename(
-        D1L_MAP_PROVIDER_CONFIG_PATH, D1L_MAP_PROVIDER_BACKUP_PATH, false,
-        &file, D1L_MAP_PROVIDER_FILE_TIMEOUT_MS);
 }
 
 static esp_err_t seed_default_provider_config(void)
@@ -456,7 +412,8 @@ static esp_err_t read_provider_config(char *buffer, size_t buffer_size,
     size_t offset = 0U;
     while (offset < stat.size) {
         const size_t remaining = (size_t)stat.size - offset;
-        const size_t requested = remaining < 64U ? remaining : 64U;
+        const size_t requested = remaining < D1L_RP2040_FILE_CHUNK_MAX ?
+            remaining : D1L_RP2040_FILE_CHUNK_MAX;
         d1l_rp2040_file_result_t read = {0};
         ret = d1l_rp2040_bridge_file_read(
             D1L_MAP_PROVIDER_CONFIG_PATH, (uint32_t)offset,
@@ -593,26 +550,24 @@ esp_err_t d1l_map_tile_provider_refresh(
     const d1l_storage_status_t *storage)
 {
     ensure_initialized();
-    portENTER_CRITICAL(&s_provider_lock);
-    const bool repair = s_repair_requested;
-    const uint32_t expected_crc = s_repair_crc;
-    const uint32_t expected_generation = s_repair_generation;
-    s_repair_requested = false;
-    portEXIT_CRITICAL(&s_provider_lock);
     if (!storage || !d1l_map_tile_store_sd_ready(storage)) {
-        if (repair) {
-            portENTER_CRITICAL(&s_provider_lock);
-            s_repair_result = ESP_ERR_INVALID_STATE;
-            s_repair_stage = "storage_unavailable";
-            portEXIT_CRITICAL(&s_provider_lock);
-        }
-        publish_refresh_result(ESP_ERR_NOT_SUPPORTED, NULL, "storage", 0U, 0U, 0U);
+        publish_refresh_result(ESP_ERR_NOT_SUPPORTED, NULL, "storage", 0U, 0U);
         return ESP_ERR_NOT_SUPPORTED;
     }
+    bool canada = false;
     char json[D1L_MAP_PROVIDER_CONFIG_MAX_BYTES + 1U];
     uint32_t config_bytes = 0U;
-    const char *error_field = "read";
-    esp_err_t read_ret = read_provider_config(json, sizeof(json), &config_bytes);
+    const char *error_field = "source";
+    esp_err_t read_ret = d1l_display_preferences_get_canada_maps(&canada);
+    if (read_ret == ESP_OK && canada) {
+        /* Explicit selection ignores the card's provider file completely.
+         * The normal SD readiness, permission and download gates still apply. */
+        memcpy(json, s_default_provider_manifest, sizeof(s_default_provider_manifest));
+        config_bytes = sizeof(s_default_provider_manifest) - 1U;
+    } else if (read_ret == ESP_OK) {
+        error_field = "read";
+        read_ret = read_provider_config(json, sizeof(json), &config_bytes);
+    }
     if (read_ret == ESP_ERR_NOT_FOUND) {
         const esp_err_t seed_ret = seed_default_provider_config();
         /* Re-read even after a non-replacing rename lost a race to a valid
@@ -633,6 +588,7 @@ esp_err_t d1l_map_tile_provider_refresh(
         ret = ESP_ERR_INVALID_RESPONSE;
     } else if (ret == ESP_OK) {
         ret = parse_provider_config(json, &provider, &error_field);
+        provider.from_firmware = canada;
     }
     if (ret == ESP_ERR_NOT_FOUND) {
         d1l_map_tile_provider_builtin(&provider);
@@ -640,44 +596,13 @@ esp_err_t d1l_map_tile_provider_refresh(
     }
     const uint32_t invalid_crc = read_ret == ESP_OK && ret == ESP_ERR_INVALID_RESPONSE ?
         esp_rom_crc32_le(0U, (const uint8_t *)json, config_bytes) : 0U;
-    if (repair) {
-        /* Only the map worker owns the files. Never move a working provider,
-         * a changed file, or an existing backup. An interrupted repair leaves
-         * the original in .bad and the normal missing-file path can resume. */
-        esp_err_t result = ESP_ERR_INVALID_STATE;
-        const char *stage = "file_changed";
-        if (read_ret == ESP_OK && ret == ESP_ERR_INVALID_RESPONSE &&
-            invalid_crc == expected_crc) {
-            result = preserve_invalid_config(expected_generation, &stage);
-            if (result == ESP_OK) {
-                stage = "install_default";
-                result = seed_default_provider_config();
-                if (result == ESP_OK) {
-                    stage = "readback";
-                    ret = read_provider_config(json, sizeof(json), &config_bytes);
-                    if (ret == ESP_OK) {
-                        ret = config_bytes == sizeof(s_default_provider_manifest) - 1U &&
-                              memcmp(json, s_default_provider_manifest, config_bytes) == 0 ?
-                            parse_provider_config(json, &provider, &error_field) :
-                            ESP_ERR_INVALID_RESPONSE;
-                    }
-                    result = ret;
-                }
-            }
-        }
-        portENTER_CRITICAL(&s_provider_lock);
-        s_repair_stage = result == ESP_OK ? "restored" : stage;
-        s_repair_result = result == ESP_ERR_NOT_FINISHED ? ESP_FAIL : result;
-        portEXIT_CRITICAL(&s_provider_lock);
-    }
-    uint32_t matching = 0U;
-    if (read_ret == ESP_OK && config_bytes == sizeof(s_default_provider_manifest) - 1U) {
-        for (size_t i = 0U; i < config_bytes; ++i) {
-            matching += json[i] == s_default_provider_manifest[i];
-        }
+    bool current = false;
+    if (d1l_display_preferences_get_canada_maps(&current) != ESP_OK || current != canada) {
+        ret = ESP_ERR_NOT_FINISHED;
+        error_field = "source_changed";
     }
     publish_refresh_result(
-        ret, ret == ESP_OK ? &provider : NULL, error_field, config_bytes, invalid_crc, matching);
+        ret, ret == ESP_OK ? &provider : NULL, error_field, config_bytes, invalid_crc);
     memset(json, 0, sizeof(json));
     return ret;
 }

@@ -12,9 +12,14 @@ checks both for a fresh installation. A configured D1L can reach Home while
 map settings need attention. USB diagnostics identify the rejected field
 without displaying provider credentials.
 
-The USB command `map provider repair CONFIRM` can back up a rejected offline
-provider and restore the included default. It refuses a working provider,
-a changed file or an existing backup. Check `map provider status` afterward.
+The wizard keeps **Continue** visible during the card check. It changes from
+grey to blue once both checks pass, including when Large text is selected.
+
+If the provider file is unreadable, select **Use built-in Canada maps** in
+the wizard, or switch **Map > Options > Map source** after setup. This uses
+the signed NRCan configuration without modifying the rejected file. Card
+settings remain the default and can be reselected. Both sources require SD
+storage. An unreliable card still needs separate inspection.
 
 Use the preserving update for an existing installation. Keep a working
 RP2040 bridge and existing data. Follow the [card recovery steps](D1L_SD_CARD_GUIDED_INSTALL.md#recover-a-card-from-an-earlier-install)

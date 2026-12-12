@@ -34,7 +34,11 @@ int main(int argc, char **argv)
     if (argc > 1) assert(mock_nvs_seed_blob("d1l_display", "keyboard", &stored_layout, sizeof(stored_layout)));
     const uint8_t stored_presentation = stored_layout == 255U ? 255U : 1U;
     if (argc > 1) assert(mock_nvs_seed_blob("d1l_display", "present", &stored_presentation, sizeof(stored_presentation)));
+    if (argc > 1) assert(mock_nvs_seed_blob("d1l_display", "map_canada", &stored_presentation, sizeof(stored_presentation)));
     assert(d1l_display_preferences_init() == ESP_OK);
+    bool canada;
+    assert(d1l_display_preferences_get_canada_maps(&canada) == ESP_OK);
+    assert(canada == (argc > 1 && stored_presentation == 1U));
     d1l_display_preferences_t display;
     d1l_display_preferences_get(&display);
     assert(display.brightness_percent == 55U && display.timeout_seconds == 300U);
@@ -52,6 +56,13 @@ int main(int argc, char **argv)
     assert(d1l_display_preferences_set_text_size(1U) == ESP_OK);
     uint8_t value;
     assert(!display.presentation_mode);
+    mock_nvs_fail_next_commit(ESP_FAIL);
+    assert(d1l_display_preferences_set_canada_maps(true) == ESP_FAIL);
+    assert(d1l_display_preferences_get_canada_maps(&canada) == ESP_OK && !canada);
+    assert(d1l_display_preferences_set_canada_maps(true) == ESP_OK);
+    assert(d1l_display_preferences_get_canada_maps(&canada) == ESP_OK && canada);
+    assert(mock_nvs_copy_blob("d1l_display", "map_canada", &value, sizeof(value)) == 1U && value == 1U);
+    assert(d1l_display_preferences_set_canada_maps(false) == ESP_OK);
     mock_nvs_fail_next_set(ESP_FAIL);
     assert(d1l_display_preferences_set_presentation_mode(true) == ESP_FAIL);
     d1l_display_preferences_get(&display); assert(!display.presentation_mode);

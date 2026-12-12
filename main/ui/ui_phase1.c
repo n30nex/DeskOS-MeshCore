@@ -983,6 +983,7 @@ static void open_map_location_sheet_event_cb(lv_event_t *event);
 static void open_map_location_from_options_event_cb(lv_event_t *event);
 static void open_map_options_sheet_event_cb(lv_event_t *event);
 static void open_map_cache_status_event_cb(lv_event_t *event);
+static void switch_map_source_event_cb(lv_event_t *event);
 static void back_to_map_options_event_cb(lv_event_t *event);
 static void close_map_location_sheet_event_cb(lv_event_t *event);
 static void map_location_textarea_event_cb(lv_event_t *event);
@@ -1007,6 +1008,7 @@ static const d1l_ui_map_callbacks_t callbacks = {
     .close_options = close_map_options_sheet_event_cb,
     .open_location = open_map_location_from_options_event_cb,
     .open_cache_status = open_map_cache_status_event_cb,
+    .switch_map_source = switch_map_source_event_cb,
     .back_to_options = back_to_map_options_event_cb,
     .close_location = close_map_location_sheet_event_cb,
     .save_location = map_location_save_event_cb,
@@ -6840,6 +6842,18 @@ static void back_to_map_options_event_cb(lv_event_t *event)
     if (!render_map_options_sheet(D1L_UI_MAP_OPTIONS_ROOT)) {
         show_toast_text("Map options unavailable", false);
     }
+}
+
+static void switch_map_source_event_cb(lv_event_t *event)
+{
+    if (!d1l_release_feature_available(D1L_RELEASE_FEATURE_MAP)) return;
+    const bool canada = !s_snapshot.canada_maps;
+    if (d1l_app_model_set_canada_maps(canada) != ESP_OK) {
+        show_toast_text("Map source was not saved", false);
+        return;
+    }
+    back_to_map_options_event_cb(event);
+    show_toast_text(canada ? "Using Canada maps" : "Using the SD provider", true);
 }
 
 static void open_map_options_sheet_event_cb(lv_event_t *event)

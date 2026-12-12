@@ -225,13 +225,17 @@ settings. A factory-fresh device opens the first-start wizard:
 Wi-Fi remains optional for offline MeshCore use. The prepared FAT32 card and
 an offline-authorized provider file are required to finish first setup.
 
-If a mounted card has a rejected provider and you have no card reader,
-check `map provider status` on the USB console. For an invalid response,
-`map provider repair CONFIRM` asks the D1L to preserve the invalid file as
-`deskos/map/offline-provider.bad` and restore the included NRCan default.
-This can resume Wi-Fi downloads. Recheck the status for
-`provider_refresh_ok: true`. The command refuses a valid provider or an
-existing backup. A rejected cache manifest requires the card setup tool.
+If a mounted card has an unreadable provider, choose **Use built-in Canada
+maps** at step 5. To switch later, tap **Map / Options / Map source**.
+**Canada** uses the NRCan settings in the firmware. **SD card** uses the
+provider file on your card. The choice survives reboot and does not replace
+an existing provider file. Wi-Fi and a saved location can resume downloads.
+The card is still required for storage.
+
+The USB commands are `map provider select canada`, `map provider select card`
+and `map provider status`. Verify `provider_refresh_ok` after a few seconds.
+An inconsistent read warrants checking the card separately. A rejected
+cache manifest still requires the preparation tool.
 
 The dock is **Home**, **Chats**, **Contacts**, **Map**, and **Settings**.
 Home uses those same four destination names, so the card you open matches the

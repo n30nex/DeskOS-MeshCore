@@ -3678,14 +3678,8 @@ static void cmd_map_provider_status(void)
     printf(",\"provider_config_bytes\":%lu,\"provider_error_field\":",
            (unsigned long)provider_status.config_bytes);
     print_json_string(provider_status.error_field ? provider_status.error_field : "");
-    printf(",\"provider_repair_requested\":%s,\"provider_repair_result\":",
-           bool_json(provider_status.repair_requested));
-    print_json_string(esp_err_to_name(provider_status.repair_result));
-    printf(",\"provider_repair_stage\":");
-    print_json_string(provider_status.repair_stage);
-    printf(",\"provider_repeated_invalid_read\":%s,\"provider_default_matching_bytes\":%lu",
-           bool_json(provider_status.repeated_invalid_read),
-           (unsigned long)provider_status.default_bytes_matching);
+    printf(",\"provider_from_firmware\":%s,\"provider_inconsistent_reads\":%s",
+           bool_json(provider.from_firmware), bool_json(provider_status.inconsistent_reads));
     printf(",\"source_id\":");
     print_json_string(provider.source_id);
     printf(",\"network_url_redacted\":true,"
@@ -9264,7 +9258,7 @@ static void cmd_help(void)
            "\"map center\","
            "\"map center set <lat> <lon>\",\"map center clear\","
            "\"map tiles status\",\"map provider status\","
-           "\"map provider repair CONFIRM\","
+           "\"map provider select <canada|card>\","
 #if D1L_ENABLE_QUALIFICATION_HOOKS
            "\"map acceptance open\","
 #endif
@@ -9668,14 +9662,16 @@ static void handle_line(const d1l_usb_command_view_t *command)
         cmd_map_tiles_status();
     } else if (strcmp(line, "map provider status") == 0) {
         cmd_map_provider_status();
-    } else if (strcmp(line, "map provider repair CONFIRM") == 0) {
-        const esp_err_t ret = d1l_map_tile_provider_request_repair();
+    } else if (strcmp(line, "map provider select canada") == 0 ||
+               strcmp(line, "map provider select card") == 0) {
+        const bool canada = strcmp(line, "map provider select canada") == 0;
+        const esp_err_t ret = d1l_app_model_set_canada_maps(canada);
         if (ret != ESP_OK) {
-            err_result("map provider repair", esp_err_to_name(ret),
-                       "Requires a mounted card and a rejected provider file");
+            err_result("map provider select", esp_err_to_name(ret), "Map source was not saved");
         } else {
-            ok_begin("map provider repair");
-            printf(",\"queued\":true,\"formats_sd\":false,\"public_rf_tx\":false}\n");
+            ok_begin("map provider select");
+            printf(",\"canada_maps\":%s,\"formats_sd\":false,\"public_rf_tx\":false}\n",
+                   bool_json(canada));
         }
 #if D1L_ENABLE_QUALIFICATION_HOOKS
     } else if (strcmp(line, "map acceptance open") == 0) {

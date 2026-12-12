@@ -173,9 +173,14 @@ static lv_obj_t *create_button(
         button,
         lv_color_hex(primary ? 0x356BF2U : 0x2A3A4AU),
         LV_STATE_PRESSED);
+    /* Whole-object opacity forces an off-screen layer. On the D1L this can
+     * hide the entire navigation button even after it becomes enabled. */
+    lv_obj_set_style_bg_color(button, lv_color_hex(0x344253U), LV_STATE_DISABLED);
+    lv_obj_set_style_color_filter_opa(button, LV_OPA_TRANSP, LV_STATE_DISABLED);
     lv_obj_t *label = create_label(
         button, text, D1L_FIRST_START_COLOR_TEXT, 0, 0, width - 8, false);
     if (label) {
+        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_center(label);
     }
     d1l_ui_first_start_binding_t *binding =
@@ -258,8 +263,6 @@ static void create_navigation(
         D1L_UI_FIRST_START_ACTION_BACK, false);
     if (!allow_back && controller->back_button) {
         lv_obj_add_state(controller->back_button, LV_STATE_DISABLED);
-        lv_obj_set_style_opa(
-            controller->back_button, LV_OPA_40, LV_STATE_DISABLED);
     }
     if (allow_skip) {
         controller->skip_button = create_button(
@@ -501,11 +504,11 @@ static void render_storage_map(
     create_label(
         controller->overlay,
         "DeskOS uses a prepared FAT32 SD card for saved data and offline maps. "
-        "Prepare it on a computer, then insert it. DeskOS never formats cards.",
+        "DeskOS never formats cards.",
         D1L_FIRST_START_COLOR_MUTED, 16, 74, 448, true);
     create_label(
         controller->overlay,
-        "The SD card preparation tool can add authorized Natural Resources "
+        "Use the SD setup tool to add Natural Resources "
         "Canada maps for offline use. Location and Wi-Fi can wait.",
         D1L_FIRST_START_COLOR_MUTED, 16, 154, 448, true);
     controller->media_line = create_label(
@@ -514,15 +517,20 @@ static void render_storage_map(
     controller->status_line = create_label(
         controller->overlay, "Offline maps: checking...",
         D1L_FIRST_START_COLOR_AMBER, 16, 302, 448, true);
-    create_label(
+    controller->progress_label = create_label(
         controller->overlay,
-        "Continue unlocks after both checks pass. No tile download is needed.",
+        "Continue unlocks after both checks pass.",
         D1L_FIRST_START_COLOR_MUTED, 16, 370, 448, true);
     create_navigation(controller, true, false, "Continue");
+    controller->skip_button = create_button(
+        controller, "Use built-in Canada maps", 16, 448, BINDING_SKIP,
+        D1L_UI_FIRST_START_ACTION_SKIP, false);
+    if (controller->skip_button) {
+        lv_obj_set_y(controller->skip_button, 354);
+        lv_obj_add_flag(controller->skip_button, LV_OBJ_FLAG_HIDDEN);
+    }
     if (controller->next_button && !controller->media_ready) {
         lv_obj_add_state(controller->next_button, LV_STATE_DISABLED);
-        lv_obj_set_style_opa(
-            controller->next_button, LV_OPA_40, LV_STATE_DISABLED);
     }
 }
 
@@ -742,6 +750,17 @@ static void update_storage_map_page(
     const bool sd_ready = d1l_ui_first_start_sd_prepared(snapshot);
     const bool map_ready = d1l_ui_first_start_map_prepared(snapshot);
     controller->media_ready = sd_ready && map_ready;
+    const bool offer_canada = sd_ready && !map_ready &&
+        snapshot->map_tile_provider_invalid && !snapshot->canada_maps &&
+        object_valid(controller->skip_button);
+    if (object_valid(controller->skip_button)) {
+        if (offer_canada) lv_obj_clear_flag(controller->skip_button, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(controller->skip_button, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (object_valid(controller->progress_label)) {
+        if (offer_canada) lv_obj_add_flag(controller->progress_label, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_clear_flag(controller->progress_label, LV_OBJ_FLAG_HIDDEN);
+    }
     if (object_valid(controller->media_line)) {
         const char *detail = "not found; prepare it on a computer";
         if (snapshot->storage_sd_state &&
@@ -766,9 +785,10 @@ static void update_storage_map_page(
         lv_label_set_text(
             controller->status_line,
             !sd_ready ? "Offline maps: waiting for the card" :
+            map_ready && snapshot->canada_maps ? "Offline maps: Canada ready" :
             map_ready ? "Offline maps: provider ready" :
             snapshot->map_tile_provider_invalid ?
-                "Check offline-provider.json with the SD preparation tool." :
+                "SD provider unreadable. Canada maps can use Wi-Fi." :
                 "Offline maps: checking provider...");
         lv_obj_set_style_text_color(
             controller->status_line,
@@ -782,8 +802,6 @@ static void update_storage_map_page(
         } else {
             lv_obj_add_state(
                 controller->next_button, LV_STATE_DISABLED);
-            lv_obj_set_style_opa(
-                controller->next_button, LV_OPA_40, LV_STATE_DISABLED);
         }
     }
 }
@@ -974,7 +992,16 @@ static void handle_back(d1l_ui_first_start_controller_t *controller)
 
 static void handle_skip(d1l_ui_first_start_controller_t *controller)
 {
-    if (controller->stage == D1L_UI_FIRST_START_LOCATION) {
+    if (controller->stage == D1L_UI_FIRST_START_STORAGE_MAP &&
+        object_valid(controller->skip_button) &&
+        !lv_obj_has_flag(controller->skip_button, LV_OBJ_FLAG_HIDDEN)) {
+        if (d1l_app_model_set_canada_maps(true) != ESP_OK) {
+            set_status(controller, "Map source was not saved.", D1L_FIRST_START_COLOR_RED);
+        } else {
+            lv_obj_add_flag(controller->skip_button, LV_OBJ_FLAG_HIDDEN);
+            set_status(controller, "Checking Canada maps...", D1L_FIRST_START_COLOR_AMBER);
+        }
+    } else if (controller->stage == D1L_UI_FIRST_START_LOCATION) {
         if (controller->location_saved) {
             const esp_err_t ret = d1l_app_model_clear_map_location();
             if (ret != ESP_OK) {

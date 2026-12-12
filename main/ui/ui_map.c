@@ -1860,13 +1860,18 @@ static void map_render_options_root(lv_obj_t *parent,
     map_menu_row(parent, 140, "Cache status", cache_status,
                   cache_ready ? MAP_COLOR_GOOD : MAP_COLOR_WARN,
                   callbacks->open_cache_status);
-    lv_obj_t *policy = map_panel(parent, 16, 280, 448, 80);
+    map_menu_row(parent, 212, "Map source",
+                 snapshot->canada_maps ? "Canada" : "SD card",
+                 MAP_COLOR_INFO, callbacks->switch_map_source);
+    lv_obj_t *policy = map_panel(parent, 16, 288, 448, 108);
     if (policy) {
         lv_obj_t *text = map_label(policy,
+            snapshot->canada_maps ?
+                "Canada uses built-in NRCan settings. Wi-Fi can download local maps. Tap Map source to use the card again." :
             prefetch.provider_configured &&
                     prefetch.background_prefetch_permitted ?
                 "The local node area downloads in the background. Opening Map always has priority." :
-                "Built-in tiles download only while Map is open. Offline prefetch needs an authorized SD source.",
+                "Tap Map source for built-in Canada maps. Downloads need Wi-Fi, a location and SD storage.",
             MAP_COLOR_MUTED);
         map_label_wrap(text, 418);
         if (text) {

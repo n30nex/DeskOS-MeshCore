@@ -16,12 +16,14 @@ def test_receive_animation_real_lvgl(tmp_path):
         config = re.sub(rf'(#define LV_FONT_MONTSERRAT_{size})\s+\d', r'\1 1', config)
     (tmp_path / "lv_conf.h").write_text(config, encoding="utf-8")
     sources = list(lvgl.glob("src/**/*.c")) + [ROOT / name for name in (
+        "main/ui/ui_first_start.c", "main/ui/ui_keyboard.c",
         "main/ui/ui_receive_animation.c", "main/ui/ui_typography.c",
         "main/ui/ui_font_symbols_14.c", "main/ui/ui_font_latin_18.c", "main/ui/ui_font_latin_24.c",
         "tests/native/ui_receive_animation_test.c",
     )]
     args = ["-std=c11", "-O0", "-DLV_CONF_INCLUDE_SIMPLE"]
-    for include in (lvgl, lvgl.parent, tmp_path, ROOT / "main"):
+    for include in (lvgl, lvgl.parent, tmp_path, ROOT / "tests/native/first_start_stubs",
+                    ROOT / "tests/native/stubs", ROOT / "main"):
         args += ["-I", include.as_posix()]
     args += [p.as_posix() for p in sources] + ["-lm"]
     response = tmp_path / "sources.rsp"

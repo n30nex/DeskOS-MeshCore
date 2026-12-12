@@ -117,8 +117,8 @@
     }
   ],
   "production_source_pins": {
-    "main/app/app_model.c": "c4da3567a93035a8e35096ce801cf64ef89ad3c47ba4397f753d024de1dc7c05",
-    "main/app/app_model.h": "f159a000419c22f6c8e4deeded4d557c6ea96da42752ce1cae77952fdefd3489",
+    "main/app/app_model.c": "f9e5d5db60908d7f357f8325c491cafc7197b8adb64a30b233f54401560237ab",
+    "main/app/app_model.h": "7986b7ca4da189905f7de3c8ca514acaf8516362ca2d36e51ddf9bc277c8b44f",
     "main/app/settings_model.c": "fbf75f92086ad231832ae98669a6cb4800bb3368fa78d04f87bc0122a45eeba3",
     "main/app/settings_model.h": "f7fc9e0b5cb9b52e1c6c597f95cf8d48c2ae266d092031034d76b059372e83b6",
     "main/map/map_marker_truth.c": "cdcc05f02ee08b9e303efc7a63d4a28d9d00288b55527fce09b20436de9a6f7c",
@@ -144,11 +144,11 @@
     "main/platform/time_service_core.h": "f3af332807f433d49344eaf45cee29473940a988c47e3c02c44fd44cd0306d75",
     "main/storage/map_tile_store.c": "dd382feb8ac4a36eab0ba9514bdbab611cd39b9a82831f20aa1a50c0c6f9922a",
     "main/storage/map_tile_store.h": "6be24bbf0af09711f7fd877b51518fb267c4007ea82f9067bc60e2cceea2d992",
-    "main/ui/ui_map.c": "1f2187fa1c32cf2837f0fc2a4fbea19bcac10653bcde7ef1a0c189025db8b672",
-    "main/ui/ui_map.h": "1e18d81b50dd1c4a22e73afb8d295b96c57171fbb601adebf931f1c8e75e7949",
+    "main/ui/ui_map.c": "14dd5c632e39212127f255139b8c6f867e7345f7370040ad75f1d495bfed9080",
+    "main/ui/ui_map.h": "a69f1feb04a155eaae72ff3f51e50752530e75a331c17a35a81be478afcece5f",
     "main/ui/ui_node_detail.c": "bb4aba57e06693c3b745fb991bd98aa108b1de724b9a4bf9143b2c0bda82d522",
     "main/ui/ui_node_detail.h": "96ca4527d6e66e509d6e99bde81d85e35fa735124cbb56849219ac8585f31768",
-    "main/ui/ui_phase1.c": "27aded706402cc927683bfc9a2156085d38ae74f3035b55543ddc2683a4ff2f3",
+    "main/ui/ui_phase1.c": "5b92d203397c79c599443fc46e8af656006d5c14d6a9040348c4e39757c4ecb1",
     "tools/ui_simulator.py": "9e69a2d16fb1bdb29f404e4613295f22d4c9efc5384e071f1ce552058c7dce84"
   }
 }

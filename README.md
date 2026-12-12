@@ -23,7 +23,9 @@ The previous stable release is
 Fresh installations now prepare the map cache expected by the existing RP2040
 bridge. The setup wizard checks offline map settings even if you skip location
 and Wi-Fi. Existing installations can return to Home while map settings need
-attention. No bridge update or card reformat is needed for this fix.
+attention. Switch to **Canada** under **Map / Options / Map source** to use
+the built-in NRCan settings without replacing the file on your card. No bridge
+update or card reformat is needed for this fix.
 
 See the [release notes](docs/RELEASE_NOTES_1.12.1.md) and
 [card recovery instructions](docs/D1L_SD_CARD_GUIDED_INSTALL.md#recover-a-card-from-an-earlier-install).

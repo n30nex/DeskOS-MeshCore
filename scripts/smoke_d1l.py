@@ -249,7 +249,7 @@ def expected_command_name(command: str) -> str:
         "radio set rxboost ",
         "storage map-tile-canary ",
         "storage map-tile-check ",
-        "map provider repair ",
+        "map provider select ",
         "storage export-canary ",
         "storage export-diagnostics ",
         "storage export-data ",

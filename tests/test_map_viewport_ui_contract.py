@@ -624,14 +624,15 @@ def test_map_options_is_a_quiet_two_row_menu():
     assert 'cache_status = "SD ready";' in options
     assert 'cache_status = "Insert SD";' in options
     assert 'cache_status = "Needs FAT32";' in options
-    assert options.count("map_menu_row(") == 2
-    assert 'map_panel(parent, 16, 280, 448, 80)' in options
+    assert options.count("map_menu_row(") == 3
+    assert 'map_menu_row(parent, 212, "Map source"' in options
+    assert 'map_panel(parent, 16, 288, 448, 108)' in options
     assert (
         '"The local node area downloads in the background. Opening Map always has priority."'
         in options
     )
     assert (
-        '"Built-in tiles download only while Map is open. Offline prefetch needs an authorized SD source."'
+        '"Tap Map source for built-in Canada maps. Downloads need Wi-Fi, a location and SD storage."'
         in options
     )
     assert "background_prefetch_permitted" in options

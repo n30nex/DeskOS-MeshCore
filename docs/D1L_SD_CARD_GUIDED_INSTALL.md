@@ -56,28 +56,22 @@ and run the tool again. Keep your saved stores, map tiles and custom provider.
 The tool never replaces a conflicting provider. Verify its settings separately
 if the wizard flags `offline-provider.json`.
 
-### Repair a rejected provider over USB
+### Choose the included map settings without a card reader
 
-When a card is mounted but no reader is available, open the ESP32 USB console
-and run `map provider status`. If the refresh code is `ESP_ERR_INVALID_RESPONSE`,
-check `provider_error_field`. To keep the rejected file as
-`deskos/map/offline-provider.bad` and activate the included NRCan default,
-enter `map provider repair CONFIRM`. This changes the offline source and can
-resume background downloads when Wi-Fi and a saved location are available.
-The first reply confirms the request was queued. Check `map provider status`
-again after a few seconds for `provider_repair_result` and
-`provider_refresh_ok`. A valid configuration or an existing backup will
-never be replaced. If the file has changed or the card is unavailable, check
-the card before retrying.
+If step 5 reports an unreadable offline provider, choose **Use built-in Canada
+maps**. After setup, tap **Map > Options > Map source** to switch between
+**SD card** and **Canada**. The default source is SD card. Canada uses the
+NRCan settings in the signed firmware and leaves the provider file on your
+card untouched. Both options require a working card for tile storage.
+Downloads also need Wi-Fi and a saved location.
 
-The small cache manifest describes the bridge's built-in interactive cache.
-The separate provider file governs offline tiles. These files have different
-purposes and should never be substituted for each other. A working bridge
-does not need to be reflashed. There is no need to format the card.
-
-If the desktop helper flags an unlisted or changed file, unpack the complete
-ZIP into a new empty directory. Keep downloads and editor files outside it.
-The check covers every file, including extras that a list-only hash check misses.
+The USB equivalents are `map provider select canada` and
+`map provider select card`. The selection survives restart. Wait a few seconds
+and check `map provider status` for `provider_refresh_ok` and
+`provider_from_firmware`. If repeated reads of a rejected file differ,
+`provider_inconsistent_reads` is true. Back up the card and check it on a
+computer when a reader is available. Changing the source does not repair
+the card or guarantee that tiles are cached.
 
 ## Included Map Provider
 

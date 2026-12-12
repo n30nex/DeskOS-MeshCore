@@ -13,8 +13,9 @@ SD-primary storage.
   provide retained history and Map cache. Without them, RF chat remains visibly
   live-only and history is not silently redirected into default NVS. The
   card remains user-owned; the firmware never formats it.
-- Fresh Map download also requires user-configured Wi-Fi and an HTTPS provider
-  manifest that explicitly permits offline storage and background prefetch.
+- Map downloads require Wi-Fi, a saved location, working SD storage and an
+  authorized provider. The Canada option uses the bundled NRCan settings when
+  the card provider is unreadable. It cannot repair defective media.
   OpenStreetMap Standard remains visible-current-view-only.
 - BLE companion and Wi-Fi are separate operating modes. Selecting either Home
   status icon safely stops the other stack first. Observer and fresh Map tile

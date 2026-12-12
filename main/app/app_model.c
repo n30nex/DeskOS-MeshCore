@@ -16,6 +16,8 @@
 #include "mesh/meshcore_service.h"
 #include "mesh/read_state.h"
 #include "map/map_tile_provider.h"
+#include "map/map_prefetch_service.h"
+#include "map/map_view_service.h"
 #include "platform/time_service.h"
 #include "platform/secure_random.h"
 #include "storage/map_tile_store.h"
@@ -422,7 +424,9 @@ void d1l_app_model_snapshot(d1l_app_snapshot_t *snapshot)
     snapshot->map_tile_sideload_supported = false;
     d1l_map_tile_provider_status_t map_provider = {0};
     d1l_map_tile_provider_status_snapshot(&map_provider);
-    snapshot->map_tile_provider_configured = d1l_map_tile_provider_ready(&map_provider);
+    snapshot->canada_maps = display_preferences.canada_maps;
+    snapshot->map_tile_provider_configured = d1l_map_tile_provider_ready(&map_provider) &&
+        map_provider.provider.from_firmware == snapshot->canada_maps;
     snapshot->map_tile_provider_invalid =
         map_provider.last_refresh_result == ESP_ERR_INVALID_RESPONSE ||
         map_provider.last_refresh_result == ESP_ERR_INVALID_SIZE;
@@ -1181,6 +1185,18 @@ static esp_err_t validate_map_location(int32_t lat_e7, int32_t lon_e7)
         return ESP_ERR_INVALID_ARG;
     }
     return ESP_OK;
+}
+
+esp_err_t d1l_app_model_set_canada_maps(bool enabled)
+{
+    const esp_err_t ret = d1l_display_preferences_set_canada_maps(enabled);
+    if (ret == ESP_OK) {
+        d1l_map_tile_provider_invalidate();
+        d1l_map_tile_store_cancel_background_fetch();
+        d1l_map_view_service_force_reload_next_acquire();
+        (void)d1l_map_prefetch_service_wake();
+    }
+    return ret;
 }
 
 esp_err_t d1l_app_model_set_map_location(int32_t lat_e7, int32_t lon_e7)

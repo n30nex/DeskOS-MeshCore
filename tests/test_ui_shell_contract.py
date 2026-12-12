@@ -1329,7 +1329,8 @@ def test_map_screen_uses_built_in_source_and_a_bounded_visible_view():
     assert 'cache_status = "SD ready";' in options
     assert 'cache_status = "Insert SD";' in options
     assert 'cache_status = "Needs FAT32";' in options
-    assert options.count("map_menu_row(") == 2
+    assert options.count("map_menu_row(") == 3
+    assert 'map_menu_row(parent, 212, "Map source"' in options
     assert '"Built-in map"' not in options
     assert "prefetch.provider_configured" in options
     assert "prefetch.background_prefetch_permitted" in options
@@ -1338,7 +1339,7 @@ def test_map_screen_uses_built_in_source_and_a_bounded_visible_view():
         in options
     )
     assert (
-        '"Built-in tiles download only while Map is open. Offline prefetch needs an authorized SD source."'
+        '"Tap Map source for built-in Canada maps. Downloads need Wi-Fi, a location and SD storage."'
         in options
     )
     assert "D1L_UI_MAP_OPTIONS_ROOT" in map_header
