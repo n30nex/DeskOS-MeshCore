@@ -531,7 +531,7 @@
     "main/platform/time_service_core.h": "f3af332807f433d49344eaf45cee29473940a988c47e3c02c44fd44cd0306d75",
     "main/storage/map_tile_store.h": "6be24bbf0af09711f7fd877b51518fb267c4007ea82f9067bc60e2cceea2d992",
     "main/storage/retained_blob_store.h": "c398338158fd45a88578593e7f6ab302455e5b6c8ed133fc9acb7a05550ca358",
-    "main/storage/storage_status.h": "ee8b6ab5afabaef050a26d816ac32c06f1ebf0877836dd057bdf222e2f4fe4fd",
+    "main/storage/storage_status.h": "6c77c98c6d8b38477190849cabe09a1cd8991d03ca4039c7b7a228d0929f46cf",
     "tests/native/esp_nvs_stubs.c": "82280ba93674685243bd6ceb65f26f572e5d62d361b40669854631b9157d9170",
     "tests/native/retained_blob_store_nvs_adapter.c": "1a81213df9d83d91d6bf7d5f0c84da59ff4e240e3b08668c0bdc77be1959bb58",
     "tests/native/mbedtls_md_stub.c": "db5f82347ce2e70303a71a7b8dc0cae4c7de237e3a353605845763f6e61bda52",
@@ -556,7 +556,7 @@
     "tests/native/stubs/sys/time.h": "251d586ea591ff51aa9d51e6843deadd6c578b5591658df50eb5121c9e6b39c7",
     "tests/native/time_service_checkpoint_integration_test.c": "4ffcf9df2a0f11244c2eb6932f6a19848a2ef4aa9383ea88c6896d1390c26ba3",
     "tests/native/store_behavior_test.c": "ced20ead59e90c3d77de5f18a5408d16f13984991790b6a2adc9913a58b7e03c",
-    "main/mesh/route_store_worker.h": "db248e59cb1d445a1384f388f71f37716a8123c17d640d1a544074eaf9171f09",
+    "main/mesh/route_store_worker.h": "f92a4fe991024c2e5d9754f0d42075ea4d8b52a6cfc6154def81f9bfcdd14dc9",
     "main/storage/retained_store_scheduler.h": "b489dc2390efd254e8f834ebfd794394495059ef02e8219ed9a90172176c81c2",
     "main/hal/display_preferences.h": "fe9545cd411931399f82711af02836905b631a62ea0d5ffc04f6d7ebdc3b58d7",
     "main/mesh/contact_policy.h": "404675857862c34683a42f4e06643d80d107645c9d4c540fff87a101388dda30"
