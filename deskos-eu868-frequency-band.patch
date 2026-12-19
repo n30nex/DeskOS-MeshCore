@@ -1,0 +1,136 @@
+diff --git a/main/app/app_model.c b/main/app/app_model.c
+index f0d1eae..5073eec 100644
+--- a/main/app/app_model.c
++++ b/main/app/app_model.c
+@@ -95,8 +95,7 @@ static bool valid_radio_edit(const d1l_app_radio_profile_edit_t *profile)
+     if (!profile) {
+         return false;
+     }
+-    return profile->frequency_hz >= 902000000UL &&
+-           profile->frequency_hz <= 928000000UL &&
++    return D1L_RADIO_FREQ_IN_SUPPORTED_BAND(profile->frequency_hz) &&
+            profile->bandwidth_tenths_khz >= 78U &&
+            profile->bandwidth_tenths_khz <= 5000U &&
+            profile->spreading_factor >= 5U &&
+diff --git a/main/app/settings_model.c b/main/app/settings_model.c
+index def73cf..852bf77 100644
+--- a/main/app/settings_model.c
++++ b/main/app/settings_model.c
+@@ -639,7 +639,7 @@ void d1l_settings_sanitize(d1l_settings_t *settings)
+     if (settings->path_hash_bytes < 1 || settings->path_hash_bytes > 3) {
+         settings->path_hash_bytes = 1;
+     }
+-    if (settings->frequency_hz < 902000000UL || settings->frequency_hz > 928000000UL) {
++    if (!D1L_RADIO_FREQ_IN_SUPPORTED_BAND(settings->frequency_hz)) {
+         settings->frequency_hz = D1L_RADIO_FREQ_HZ;
+     }
+     if (settings->bandwidth_tenths_khz < 78 || settings->bandwidth_tenths_khz > 5000) {
+diff --git a/main/d1l_config.h b/main/d1l_config.h
+index 5e5ed22..796f745 100644
+--- a/main/d1l_config.h
++++ b/main/d1l_config.h
+@@ -17,4 +17,14 @@
+ #define D1L_RADIO_TX_POWER_DBM 20
+ #define D1L_RADIO_TCXO "NONE"
+ 
++/* Frequency bands the D1L radio may be tuned to: EU/UK 868 MHz SRD and
++ * 902-928 MHz (US/Canada). The default profile above is unchanged. */
++#define D1L_RADIO_EU868_MIN_HZ 863000000UL
++#define D1L_RADIO_EU868_MAX_HZ 870000000UL
++#define D1L_RADIO_US915_MIN_HZ 902000000UL
++#define D1L_RADIO_US915_MAX_HZ 928000000UL
++#define D1L_RADIO_FREQ_IN_SUPPORTED_BAND(hz) \
++    ((((hz) >= D1L_RADIO_EU868_MIN_HZ) && ((hz) <= D1L_RADIO_EU868_MAX_HZ)) || \
++     (((hz) >= D1L_RADIO_US915_MIN_HZ) && ((hz) <= D1L_RADIO_US915_MAX_HZ)))
++
+ #define D1L_USB_CONSOLE_PROMPT "d1l> "
+diff --git a/main/ui/ui_radio_settings.c b/main/ui/ui_radio_settings.c
+index 356c3e0..095d8f6 100644
+--- a/main/ui/ui_radio_settings.c
++++ b/main/ui/ui_radio_settings.c
+@@ -68,12 +68,15 @@ static void apply_adjustment(d1l_ui_radio_settings_controller_t *controller,
+     }
+     switch (action) {
+     case D1L_UI_RADIO_SETTINGS_ACTION_FREQ_DOWN:
+-        if (controller->edit.frequency_hz >= 902025000UL) {
++        if (controller->edit.frequency_hz >= 25000UL &&
++            D1L_RADIO_FREQ_IN_SUPPORTED_BAND(
++                controller->edit.frequency_hz - 25000UL)) {
+             controller->edit.frequency_hz -= 25000UL;
+         }
+         break;
+     case D1L_UI_RADIO_SETTINGS_ACTION_FREQ_UP:
+-        if (controller->edit.frequency_hz <= 927975000UL) {
++        if (D1L_RADIO_FREQ_IN_SUPPORTED_BAND(
++                controller->edit.frequency_hz + 25000UL)) {
+             controller->edit.frequency_hz += 25000UL;
+         }
+         break;
+diff --git a/tests/map_marker_truth/manifest.json b/tests/map_marker_truth/manifest.json
+index f6aabee..dc2574f 100644
+--- a/tests/map_marker_truth/manifest.json
++++ b/tests/map_marker_truth/manifest.json
+@@ -117,9 +117,9 @@
+     }
+   ],
+   "production_source_pins": {
+-    "main/app/app_model.c": "f9e5d5db60908d7f357f8325c491cafc7197b8adb64a30b233f54401560237ab",
++    "main/app/app_model.c": "334d6cc37ff16d15f73cf5cc5244ce434842ef62ebf5e061d64ecbc5a7429316",
+     "main/app/app_model.h": "7986b7ca4da189905f7de3c8ca514acaf8516362ca2d36e51ddf9bc277c8b44f",
+-    "main/app/settings_model.c": "fbf75f92086ad231832ae98669a6cb4800bb3368fa78d04f87bc0122a45eeba3",
++    "main/app/settings_model.c": "1e63781bbebfbc66abcf62bd53603b825a0257ec452915b449836af62b210124",
+     "main/app/settings_model.h": "f7fc9e0b5cb9b52e1c6c597f95cf8d48c2ae266d092031034d76b059372e83b6",
+     "main/map/map_marker_truth.c": "cdcc05f02ee08b9e303efc7a63d4a28d9d00288b55527fce09b20436de9a6f7c",
+     "main/map/map_marker_truth.h": "0aa1723d730016c870e1f6cb93e892803ab6bda589672e4bb99b3abe518466cc",
+diff --git a/tests/test_radio_frequency_bands_contract.py b/tests/test_radio_frequency_bands_contract.py
+new file mode 100644
+index 0000000..f08f202
+--- /dev/null
++++ b/tests/test_radio_frequency_bands_contract.py
+@@ -0,0 +1,28 @@
++from pathlib import Path
++
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def read(relative: str) -> str:
++    return (ROOT / relative).read_text(encoding="utf-8")
++
++
++def test_supported_bands_are_defined_once_and_default_is_unchanged():
++    config = read("main/d1l_config.h")
++    assert "D1L_RADIO_EU868_MIN_HZ 863000000UL" in config
++    assert "D1L_RADIO_EU868_MAX_HZ 870000000UL" in config
++    assert "D1L_RADIO_US915_MIN_HZ 902000000UL" in config
++    assert "D1L_RADIO_US915_MAX_HZ 928000000UL" in config
++    assert "D1L_RADIO_FREQ_HZ 910525000ULL" in config
++
++
++def test_every_frequency_gate_uses_the_shared_band_macro():
++    for path in (
++        "main/app/app_model.c",
++        "main/app/settings_model.c",
++        "main/ui/ui_radio_settings.c",
++    ):
++        assert "D1L_RADIO_FREQ_IN_SUPPORTED_BAND" in read(path), path
++    assert "902000000UL" not in read("main/app/app_model.c")
++    assert "902000000UL" not in read("main/app/settings_model.c")
+diff --git a/tests/test_ui_radio_settings_contract.py b/tests/test_ui_radio_settings_contract.py
+index 115695c..fa047f6 100644
+--- a/tests/test_ui_radio_settings_contract.py
++++ b/tests/test_ui_radio_settings_contract.py
+@@ -67,10 +67,11 @@ def test_radio_adjustments_preserve_safe_bounds_and_cycle_policy():
+     source = read("main/ui/ui_radio_settings.c")
+     adjust = body(source, "static void apply_adjustment", "static bool action_adjusts_edit")
+ 
+-    assert "frequency_hz >= 902025000UL" in adjust
++    assert "frequency_hz - 25000UL" in adjust
+     assert "frequency_hz -= 25000UL" in adjust
+-    assert "frequency_hz <= 927975000UL" in adjust
++    assert "frequency_hz + 25000UL" in adjust
+     assert "frequency_hz += 25000UL" in adjust
++    assert adjust.count("D1L_RADIO_FREQ_IN_SUPPORTED_BAND") == 2
+     assert "spreading_factor > 5U" in adjust
+     assert "spreading_factor < 12U" in adjust
+     assert "coding_rate >= 8U" in adjust
